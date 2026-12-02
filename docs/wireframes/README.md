@@ -2,6 +2,8 @@
 
 Acest director reunește wireframe-urile și mockup-urile ecranelor principale, fluxurile de navigare și specificațiile detaliate ale interfeței. Imaginile sunt propuneri vizuale preliminare; descrierile de mai jos și [cerințele proiectului](../requirements.md) definesc comportamentul planificat.
 
+**Starea prototipului:** sunt implementate conturi/profil, dashboard, catalogul cu filtre și PR tracking prin sesiuni rapide cu un exercițiu. Se păstrează paleta alb/mov, cardurile rotunjite, sidebar-ul desktop și navigarea inferioară mobilă. Catalogul afișează nume și metadate text, fără imagini. Planner-ul și intervalele de progres descrise mai jos rămân ținte de dezvoltare, nu funcționalități livrate. Pentru fluxurile curente, vezi [README](../../README.md) și [testarea](../testing.md).
+
 ## Wireframe desktop — autentificare, dashboard și antrenament
 
 ![Wireframe desktop Pushr cu autentificare, dashboard și lista exercițiilor unei sesiuni](desktop-login-dashboard-workout-wireframes.png)

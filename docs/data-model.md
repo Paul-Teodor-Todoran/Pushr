@@ -1,215 +1,100 @@
-# Model preliminar de date și API
+# Modelul de date și API implementate
 
-Modelul este o propunere pentru PostgreSQL. ID-urile sunt UUID, momentele sunt `timestamptz` în UTC, iar greutățile sunt `numeric(8,2)` în kg. Câmpurile sunt obligatorii dacă nu sunt marcate opționale.
+Sursa executabilă a schemei este [`backend/migrations/001_initial.sql`](../backend/migrations/001_initial.sql). Se folosește PostgreSQL, UUID generat de DB (sesiunea de autentificare primește UUID din Node), momente `timestamptz` și greutăți `numeric(8,2)` în kg. Momentele sunt absolute; API-ul le serializează ISO 8601 UTC. Fusul orar al profilului controlează afișarea și gruparea zilnică.
 
-## Diagrama ERD
+## ERD al incrementului
 
 ```mermaid
 erDiagram
-
-    USERS {
-        UUID id PK
-        VARCHAR email UK
-        TEXT password_hash
-        VARCHAR display_name
-        VARCHAR timezone
-        TIMESTAMPTZ created_at
-    }
-
-    AUTH_SESSIONS {
-        UUID id PK
-        UUID user_id FK
-        TIMESTAMPTZ expires_at
-        TIMESTAMPTZ revoked_at
-        TEXT csrf_token_hash
-    }
-
-    MUSCLE_GROUPS {
-        UUID id PK
-        VARCHAR name UK
-    }
-
-    EXERCISES {
-        UUID id PK
-        UUID muscle_group_id FK
-        VARCHAR name
-        VARCHAR type
-        TEXT description
-    }
-
-    PROGRAMS {
-        UUID id PK
-        UUID user_id FK
-        VARCHAR name
-        TEXT description
-        TIMESTAMPTZ created_at
-        TIMESTAMPTZ updated_at
-    }
-
-    PROGRAM_DAYS {
-        UUID id PK
-        UUID program_id FK
-        VARCHAR name
-        INTEGER weekday
-        INTEGER position
-    }
-
-    PROGRAM_EXERCISES {
-        UUID id PK
-        UUID program_day_id FK
-        UUID exercise_id FK
-        INTEGER position
-        INTEGER planned_sets
-        INTEGER planned_reps
-    }
-
-    WORKOUT_SESSIONS {
-        UUID id PK
-        UUID user_id FK
-        UUID source_program_day_id FK
-        VARCHAR name_snapshot
-        VARCHAR status
-        TIMESTAMPTZ started_at
-        TIMESTAMPTZ completed_at
-    }
-
-    SESSION_EXERCISES {
-        UUID id PK
-        UUID session_id FK
-        UUID exercise_id FK
-        VARCHAR exercise_name_snapshot
-        INTEGER position
-        INTEGER planned_sets_snapshot
-        INTEGER planned_reps_snapshot
-    }
-
-    PERFORMED_SETS {
-        UUID id PK
-        UUID session_exercise_id FK
-        INTEGER set_number
-        NUMERIC weight_kg
-        INTEGER reps
-    }
-
-    PERSONAL_RECORDS {
-        UUID id PK
-        UUID user_id FK
-        UUID exercise_id FK
-        NUMERIC best_weight_kg
-        UUID performed_set_id FK
-        TIMESTAMPTZ achieved_at
-    }
-
-    PR_EVENTS {
-        UUID id PK
-        UUID session_id FK
-        UUID exercise_id FK
-        UUID performed_set_id FK
-        NUMERIC previous_weight_kg
-        NUMERIC new_weight_kg
-        TIMESTAMPTZ achieved_at
-    }
-
-    USERS ||--o{ AUTH_SESSIONS : has
-    USERS ||--o{ PROGRAMS : creates
-    USERS ||--o{ WORKOUT_SESSIONS : performs
+    USERS ||--o{ AUTH_SESSIONS : authenticates
+    USERS ||--o{ WORKOUT_SESSIONS : owns
     USERS ||--o{ PERSONAL_RECORDS : owns
-
     MUSCLE_GROUPS ||--o{ EXERCISES : groups
-
-    PROGRAMS ||--o{ PROGRAM_DAYS : contains
-    PROGRAM_DAYS ||--o{ PROGRAM_EXERCISES : contains
-    EXERCISES ||--o{ PROGRAM_EXERCISES : included_in
-
-    PROGRAM_DAYS o|--o{ WORKOUT_SESSIONS : source_of
-
     WORKOUT_SESSIONS ||--o{ SESSION_EXERCISES : contains
     EXERCISES ||--o{ SESSION_EXERCISES : performed_as
-
     SESSION_EXERCISES ||--o{ PERFORMED_SETS : contains
-
     EXERCISES ||--o{ PERSONAL_RECORDS : has
     PERFORMED_SETS ||--o| PERSONAL_RECORDS : supports
-
     WORKOUT_SESSIONS ||--o{ PR_EVENTS : generates
-    EXERCISES ||--o{ PR_EVENTS : records
+    EXERCISES ||--o{ PR_EVENTS : has
     PERFORMED_SETS ||--o| PR_EVENTS : triggers
 ```
 
-## Entități și relații
+## Tabele și constrângeri
 
-| Entitate | Câmpuri principale | Relații și constrângeri |
-| --- | --- | --- |
-| `users` | `id`, `email`, `password_hash`, `display_name`, `timezone`, `created_at` | Email normalizat și unic; un utilizator are mai multe programe, sesiuni și PR-uri. |
-| `auth_sessions` | `id`, `user_id`, `expires_at`, `revoked_at` opțional, `csrf_token_hash` | Mai multe sesiuni de autentificare pentru un utilizator; fără stocarea JWT-ului brut. |
-| `muscle_groups` | `id`, `name` | Nume unic; o grupă are mai multe exerciții. |
-| `exercises` | `id`, `muscle_group_id`, `name`, `type`, `description` opțional | Fiecare exercițiu are o grupă principală în MVP; catalog standard comun. |
-| `programs` | `id`, `user_id`, `name`, `description` opțional, `created_at`, `updated_at` | Un utilizator are mai multe programe; fiecare program are zile ordonate. |
-| `program_days` | `id`, `program_id`, `name`, `weekday` opțional, `position` | Ziua săptămânii este 1–7; poziție unică în program. |
-| `program_exercises` | `id`, `program_day_id`, `exercise_id`, `position`, `planned_sets`, `planned_reps` | Leagă ziua de exercițiu; seriile și repetările sunt întregi pozitivi; poziție unică în zi. |
-| `workout_sessions` | `id`, `user_id`, `source_program_day_id` opțional, `name_snapshot`, `status`, `started_at`, `completed_at` opțional | O zi poate genera mai multe sesiuni; starea finalizată cere `completed_at`. |
-| `session_exercises` | `id`, `session_id`, `exercise_id`, `exercise_name_snapshot`, `position`, `planned_sets_snapshot`, `planned_reps_snapshot` | Copie a planificării la pornire; leagă sesiunea de exercițiul folosit la agregări. |
-| `performed_sets` | `id`, `session_exercise_id`, `set_number`, `weight_kg`, `reps` | Număr unic în cadrul exercițiului sesiunii; `weight_kg >= 0`, `reps > 0`. |
-| `personal_records` | `id`, `user_id`, `exercise_id`, `best_weight_kg`, `performed_set_id`, `achieved_at` | Perechea utilizator–exercițiu este unică; referința indică seria care susține recordul curent. |
-| `pr_events` | `id`, `session_id`, `exercise_id`, `performed_set_id`, `previous_weight_kg` opțional, `new_weight_kg`, `achieved_at` | Un eveniment per exercițiu și sesiune; păstrează recordul obținut atunci, chiar dacă PR-ul curent este depășit ulterior. |
+| Tabel | Date și reguli |
+| --- | --- |
+| `users` | `id`, email unic normalizat lowercase, hash parolă, `display_name` 1–80 caractere, `timezone` implicit UTC, `created_at`. API-ul verifică fusul orar IANA. |
+| `auth_sessions` | `id`, `user_id`, `expires_at`, `revoked_at` opțional, `csrf_token_hash`. Nu conține JWT-ul brut. |
+| `muscle_groups` | UUID și nume unic. Șapte grupe inițiale. |
+| `exercises` | UUID, grupă principală FK, nume unic, `type` din `barbell`, `dumbbell`, `machine`, `cable`, `bodyweight`. 34 de exerciții în seed, fără imagini. |
+| `workout_sessions` | UUID, proprietar FK, `name_snapshot`, status `in_progress`/`completed`, început și final opțional. CHECK impune prezența finalului exact pentru status completed. |
+| `session_exercises` | UUID, sesiune FK, exercițiu FK, `exercise_name_snapshot`, poziție pozitivă unică în sesiune. Incrementul creează un singur exercițiu/sesiune, la poziția 1. |
+| `performed_sets` | UUID, exercițiu din sesiune FK, număr 1–100 unic în exercițiul sesiunii, greutate 0–9999,99 kg, repetări întregi 1–1000. PUT face upsert după exercițiu–număr. |
+| `personal_records` | UUID, utilizator/exercițiu FK cu pereche UNIQUE, greutatea maximă, seria-sursă FK unică, momentul obținerii. |
+| `pr_events` | UUID, sesiune/exercițiu FK cu pereche UNIQUE, seria-sursă FK unică, greutatea veche opțională, greutatea nouă, moment. Reprezintă evenimentul istoric chiar dacă recordul curent este depășit. |
+| `schema_migrations` | Nume fișier SQL unic, momentul aplicării. Administrat de runner. |
 
-`session_exercises` și `program_exercises` rezolvă relațiile multiple cu exercițiile și păstrează ordinea. Același exercițiu poate apărea de mai multe ori într-o zi, în poziții distincte. Pentru PR se consideră toate seriile lui din sesiune.
+FK-urile împiedică referințele inexistente. Exercițiile folosite nu se șterg prin API. Numele sesiunii/exercițiului sunt copii istorice. În acest increment nu există tabele pentru programe/zile sau ținte planificate; vor fi adăugate prin migrații noi, fără a reinterpreta sesiunile rapide existente. Nu se include încă descriere de exercițiu, deoarece catalogul solicitat este textual și compact.
 
-## Constrângeri de unicitate (UNIQUE)
+Indexuri explicite: sesiuni pe `(user_id, completed_at DESC)`, sesiuni de autentificare pe utilizator, exerciții pe grupă și `session_exercises(exercise_id,session_id)`. Cheile unice creează și indexurile necesare pentru upsert-uri.
 
-Pe lângă cheile primare și străine prezentate în diagramă, baza de date utilizează următoarele constrângeri de unicitate:
+## Persistență, PR și integritate
 
-- `USERS.email` – fiecare utilizator trebuie să aibă o adresă de e-mail unică.
-- `MUSCLE_GROUPS.name` – fiecare grupă musculară are un nume unic.
-- `PERSONAL_RECORDS(user_id, exercise_id)` – un utilizator poate avea un singur record personal curent pentru fiecare exercițiu.
-- `PERSONAL_RECORDS.performed_set_id` – o serie poate fi asociată unui singur record personal curent.
-- `PR_EVENTS(session_id, exercise_id)` – un exercițiu poate genera cel mult un eveniment PR într-o sesiune.
-- `PR_EVENTS.performed_set_id` – o serie poate genera cel mult un eveniment PR.
+Migrațiile se aplică cu `npm run db:migrate`; seed-ul cu `npm run db:seed`. Ambele sunt repetabile. Docker păstrează datele în volumul `pushr_data`; `db:local` le păstrează în `.local-postgres/` ignorat de Git. Testele au propriul cluster temporar și nu citesc baza aplicației. Nu există mecanism de backup implementat.
 
-## Integritate și păstrarea istoricului
+Toate valorile greutate/volum sunt calculate și agregate în SQL, apoi transmise ca șiruri zecimale exacte (`"65.00"`, `"1195.00"`). Browserul le convertește doar pentru afișare/grafic.
 
-- Cheile externe protejează referințele. Exercițiile standard deja folosite nu se șterg fizic; modificările de nume nu afectează copiile istorice.
-- La pornire, configurația zilei este copiată într-o tranzacție; sesiunile nu citesc ulterior țintele din programul modificabil.
-- La actualizarea structurii unui program se păstrează ID-urile zilelor existente când este posibil. Eliminarea unei zile setează sursa sesiunilor la NULL; copiile istorice rămân intacte.
-- Un program se salvează atomic cu toate zilele și exercițiile sale. O configurație invalidă nu produce salvare parțială.
-- Backend-ul verifică faptul că ziua sursă aparține utilizatorului și că orice serie referită de un PR/eveniment aparține aceluiași utilizator și exercițiu. Aceste verificări sunt acoperite de teste de integrare.
-- Pentru maxim egal în aceeași sesiune, se păstrează seria cu momentul logic cel mai timpuriu, determinat prin ordinea exercițiului și numărul seriei. Egalitatea cu recordul anterior nu generează eveniment.
-- Indexuri propuse: `workout_sessions(user_id, completed_at)`, `programs(user_id)`, `session_exercises(exercise_id, session_id)` și indexuri pe cheile externe; unicitatea PR este susținută de indexul perechii sale.
+Finalizarea folosește tranzacție, lock pe sesiune și advisory lock pe perechea utilizator–exercițiu. Se alege maximul, apoi prima poziție/serie la egalitate. Upsert-ul actualizează PR numai la greutate strict mai mare; prima performanță, inclusiv 0 kg, este record inițial. Evenimentul și starea completed sunt salvate atomic. Egalitatea nu creează eveniment. Modificările de serii folosesc același lock pe sesiune și sunt respinse după finalizare. Proprietatea și apartenența seriei sunt verificate în serviciu; FK-urile individuale singure nu exprimă toate aceste relații de autorizare.
 
-Șabloanele, exercițiile personalizate și realizările nu sunt modelate în MVP. Extensiile vor avea migrații separate după stabilizarea funcțiilor obligatorii.
+Volum = suma `weight_kg × reps` din seriile salvate; în dashboard/progres intră doar sesiuni completed. Volumul din detaliul unei sesiuni în curs este etichetat „salvat”. Maximele se calculează separat pe exercițiu. Toate statisticile implementate acoperă întreaga activitate; nu acceptă încă intervale calendaristice.
 
 ## Convenții API
 
-Prefix: `/api/v1`. Cereri și răspunsuri JSON; autentificarea folosește cookie-ul de sesiune descris în [arhitectură](architecture.md). Toate rutele, exceptând înregistrarea și login-ul, necesită autentificare. Scrierile autentificate cer și token CSRF. Datele private sunt filtrate după utilizatorul autentificat, fără `user_id` ales de client.
+Prefix `/api/v1`, JSON, aceeași origine. Exceptând health/register/login, rutele necesită cookie JWT și sesiune activă. Toate scrierile cer `Origin: APP_ORIGIN`; scrierile autentificate cer și `X-CSRF-Token`. API-ul nu acceptă un proprietar furnizat de client.
 
-Listele paginate folosesc `page` (implicit 1) și `pageSize` (implicit 20, maximum 100), cu răspuns `{ items, page, pageSize, total }`. Datele temporale sunt ISO 8601. Greutățile și volumele zecimale se transmit ca șiruri exacte, de exemplu `"65.00"`, iar frontend-ul le convertește pentru afișare/grafice.
+Listele paginate: `{ items, page, pageSize, total }`, `page` implicit 1, `pageSize` implicit 20 și maximum 100. `page` maxim 100000. `records`, `muscle-groups` și `stats/progress` sunt array-uri nepaginate pentru acest prototip; nu se presupune același contract pentru ele.
 
-| Metodă și rută | Date principale / scop | Rezultat |
+| Metodă / rută | Intrare | Răspuns |
 | --- | --- | --- |
-| `POST /auth/register` | `email`, `password`, `displayName`; fus orar implicit UTC | 201, profil public al contului nou; nu autentifică automat. |
-| `POST /auth/login` | `email`, `password` | 200, profil și token CSRF; setează cookie-ul JWT. |
-| `POST /auth/logout` | Revocarea sesiunii curente | 204 și eliminarea cookie-ului. |
-| `GET /auth/csrf` | Recuperarea tokenului CSRF după reîncărcarea paginii | 200, token asociat sesiunii active, cu răspuns necacheabil. |
-| `GET /me` | Citirea profilului | 200, `id`, `email`, `displayName`, `timezone`. |
-| `PATCH /me` | `displayName`, `timezone` | 200, profil actualizat. |
-| `GET /muscle-groups` | Grupele disponibile | 200, listă. |
-| `GET /exercises` | Filtre `muscleGroupId`, `type`, `search`; paginare | 200, exerciții standard. |
-| `GET /programs` | Lista programelor personale, paginată | 200, listă. |
-| `POST /programs` | `name`, `description?`, `days[]`, cu `exercises[]` și ținte | 201, program complet. |
-| `GET /programs/:id` | Program cu zile și exerciții ordonate | 200, detaliu. |
-| `PUT /programs/:id` | Configurația completă validată; ID-uri pentru zilele/exercițiile existente | 200, program actualizat atomic. |
-| `POST /sessions` | `programDayId` | 201, sesiune în curs cu copia zilei. |
-| `GET /sessions` | `status`, `from`, `to`, paginare | 200, sesiuni personale; `completed` pentru istoric, `in_progress` pentru reluare. |
-| `GET /sessions/:id` | Exerciții, ținte și serii efective | 200, detaliu și eventuale evenimente PR. |
-| `PUT /sessions/:id/exercises/:sessionExerciseId/sets/:setNumber` | `weightKg`, `reps`; număr pozitiv al seriei | 201 la creare / 200 la înlocuire; upsert idempotent într-o sesiune în curs. |
-| `DELETE /sessions/:id/exercises/:sessionExerciseId/sets/:setNumber` | Eliminarea unei serii salvate din sesiunea în curs | 204. |
-| `POST /sessions/:id/complete` | Finalizare fără payload suplimentar | 200, rezumat și `newRecords`; repetarea întoarce rezultatul existent. |
-| `GET /records` | `exerciseId` opțional | 200, PR-urile curente, independente de intervalul dashboard-ului. |
-| `GET /stats/progress` | `exerciseId` obligatoriu, `from`, `to`, `timezone` | 200, maxime și volum pe zi, frecvență săptămânală și totaluri. |
-| `GET /stats/summary` | `from`, `to`, `timezone` | 200, număr de sesiuni și volum pentru toate exercițiile; folosit în dashboard. |
+| GET `/health` | — | 200 `{status:"ok"}` după o interogare DB |
+| POST `/auth/register` | `email`, `password` 12–128 caractere, `displayName` | 201 profil; nu setează sesiune |
+| POST `/auth/login` | `email`, `password` | 200 `{user,csrfToken}` și cookie JWT |
+| POST `/auth/logout` | — | 204, revocare DB și ștergere cookie |
+| GET `/auth/csrf` | — | 200 `{csrfToken}` |
+| GET `/me` | — | 200 `{id,email,displayName,timezone}` |
+| PATCH `/me` | `displayName`, `timezone` | 200 profil actualizat |
+| GET `/muscle-groups` | — | 200 `[{id,name}]` |
+| GET `/exercises` | `search?`, `muscleGroupId?`, `type?`, `page?`, `pageSize?` | Listă paginată `{id,name,type,muscleGroupId,muscleGroup}` |
+| POST `/sessions` | `exerciseId` | 201 detaliu sesiune rapidă |
+| GET `/sessions` | `status?`, `page?`, `pageSize?` | Listă personală descrescătoare după început |
+| GET `/sessions/:id` | UUID | Detaliu cu exerciții, serii, volum, `newRecords` |
+| PUT `/sessions/:id/exercises/:sessionExerciseId/sets/:setNumber` | `weightKg` șir zecimal, `reps` număr întreg | 200 detaliul actualizat, atât la creare cât și la înlocuire |
+| DELETE `/sessions/:id/exercises/:sessionExerciseId/sets/:setNumber` | Număr serie | 204; numai sesiuni în curs |
+| POST `/sessions/:id/complete` | — | 200 detaliu finalizat; repetarea returnează același rezultat |
+| GET `/records` | `exerciseId?` | Array `{id,exerciseId,name,bestWeightKg,achievedAt,reps}` |
+| GET `/stats/summary` | — | `{sessions,records,volume}`, toate sesiunile finalizate |
+| GET `/stats/progress` | `exerciseId` obligatoriu | Array `{day,maxWeightKg,volume,sessions}` pe zi în fusul profilului |
 
-`from` și `to` sunt momente cu offset convertite în UTC, cu sfârșit exclusiv. `timezone` stabilește gruparea calendaristică; săptămâna începe luni. Parametrii se validează; începutul nu poate fi după sau egal cu sfârșitul. Pentru progres, sesiunile sunt selectate după `completed_at` și numai dacă au starea `completed`.
+În cod, parametrul rutei seriilor se numește `exerciseId`, dar reprezintă **ID-ul din session_exercises**, returnat în detaliul sesiunii, nu ID-ul exercițiului din catalog. Aceste identități nu sunt interschimbabile.
 
-## Erori
+Exemplu de salvare:
 
-Forma propusă este `{ error: { code, message, fields? }, requestId }`. Coduri: 400 pentru JSON/parametri malformați, 401 pentru autentificare absentă sau expirată, 403 pentru CSRF invalid, 404 pentru resursă absentă ori neaparținând utilizatorului, 409 pentru email duplicat sau modificarea unei sesiuni finalizate, 422 pentru valori de domeniu invalide/finalizare fără serii și 429 pentru prea multe încercări. Erorile interne returnează 500 cu mesaj generic și ID de cerere.
+```json
+{"weightKg":"65.00","reps":6}
+```
+
+Coduri: 400 JSON malformat, 401 lipsă/expirare/revocare autentificare, 403 origine/CSRF invalid, 404 resursă absentă sau inaccesibilă, 409 email duplicat ori sesiune deja finalizată, 413 corp prea mare, 422 câmpuri/parametri invalizi ori sesiune goală, 429 limitare autentificare, 500 eroare internă generică.
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Verifică datele introduse.",
+    "fields": {"reps":"Too small: expected number to be >=1"}
+  },
+  "requestId": "uuid"
+}
+```
+
+Mesajul general și erorile operaționale sunt în română; unele detalii tehnice de validare Zod sunt încă în engleză. API-ul respinge parametrii de filtrare necunoscuți, inclusiv intervalele încă neimplementate, pentru a evita rezultate înșelătoare.

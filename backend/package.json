@@ -1,0 +1,19 @@
+{
+  "name": "@pushr/backend", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts", "build": "tsc", "typecheck": "tsc --noEmit",
+    "start": "node dist/server.js", "db:migrate": "tsx src/database/cli.ts migrate",
+    "db:seed": "tsx src/database/cli.ts seed", "db:local": "tsx scripts/local-db.ts", "test": "tsx --test test/integration.test.ts"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7", "dotenv": "^17.2.3", "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1", "helmet": "^8.1.0", "jsonwebtoken": "^9.0.2",
+    "pg": "^8.16.3", "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10", "@types/express": "^5.0.5",
+    "@types/jsonwebtoken": "^9.0.10", "@types/node": "^24.10.1", "@types/pg": "^8.15.6",
+    "@types/supertest": "^6.0.3", "embedded-postgres": "^18.1.0-beta.15",
+    "supertest": "^7.1.4", "tsx": "^4.20.6", "typescript": "~5.9.3"
+  }
+}

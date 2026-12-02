@@ -1,67 +1,114 @@
 # Pushr
 
-Pushr este o aplicație web pentru planificarea antrenamentelor de forță și fitness, înregistrarea rezultatelor și urmărirea progresului personal.
+**Track. Improve. Repeat.** Aplicație web pentru urmărirea performanțelor la antrenamente, cu interfață în română și identitatea alb/mov din [wireframe-uri](docs/wireframes/README.md).
 
-## Problema abordată
+## Prototipul implementat
 
-Notițele, foile de calcul și aplicațiile separate fragmentează informațiile despre programe și performanțe. Pushr reunește planificarea, jurnalul sesiunilor și analiza rezultatelor într-un singur loc, asociat contului utilizatorului.
+- **Conturi:** înregistrare, autentificare, deconectare, profil editabil (nume și fus orar). Parole de minimum 12 caractere, hash scrypt, JWT în cookie HttpOnly, sesiuni revocabile de 60 de minute, CSRF și limitarea încercărilor de autentificare.
+- **Biblioteca de exerciții:** 34 de exerciții standard, căutare după nume, filtre cumulative după grupă musculară și echipament/tip, paginare. Carduri text fără imagini.
+- **PR tracker:** sesiuni rapide pentru un exercițiu, adăugare/modificare/ștergere de serii în curs, salvare și reluare, finalizare, istoric, recorduri personale și evoluția maximului zilnic. PR-ul este greutatea externă maximă efectuată, nu o estimare de 1RM. Egalitatea nu creează un PR nou.
+- **Dashboard:** număr de sesiuni finalizate, volum salvat, exerciții cu PR și activitate recentă. Toate valorile provin din API; conturile noi nu au rezultate fictive.
 
-## Obiective
+Flux complet: **creare cont → login → alegere exercițiu → salvare serii → finalizare → PR/istoric/grafic**, cu persistență reală în PostgreSQL. Reîncărcarea paginii recuperează seriile salvate; finalizarea este tranzacțională și idempotentă.
 
-- Crearea și modificarea programelor personale de antrenament.
-- Înregistrarea seriilor, repetărilor și greutăților efectuate în fiecare sesiune.
-- Păstrarea unui istoric verificabil al rezultatelor.
-- Identificarea automată a recordurilor personale (PR).
-- Prezentarea evoluției prin grafice și statistici.
+Acesta este un increment al proiectului descris în cerințe. Workout Planner, sesiuni cu mai multe exerciții, ținte planificate, filtre pe interval și frecvență săptămânală rămân pentru iterațiile următoare. Sesiunea rapidă este sursa PR-urilor în acest increment. Sesiunile finalizate sunt doar pentru consultare.
 
-## Utilizatori vizați
+## Stack și structură
 
-Persoane care frecventează săli de fitness, de la începători la practicanți experimentați, care vor să își organizeze antrenamentele și să își urmărească performanțele. Prima versiune gestionează exclusiv datele personale; rolurile de antrenor și funcțiile sociale nu fac parte din scopul inițial.
+| Componentă | Tehnologii |
+| --- | --- |
+| `frontend/` | React 19, TypeScript, Vite 7, Tailwind CSS 4, React Router, Recharts, Lucide |
+| `backend/` | Node.js, Express 5, TypeScript, Zod, JWT, `pg` |
+| Persistență | PostgreSQL, migrații SQL versionate, seed idempotent |
+| Teste | Node test runner, Supertest, PostgreSQL temporar prin `embedded-postgres` |
 
-## Echipa
+Versiunile instalate sunt fixate în `package-lock.json`. Sunt necesare **Node.js 22.12+** (verificat cu 24.13) și npm. PostgreSQL poate rula prin Docker, instalare proprie sau comanda locală de mai jos. Nu se folosește localStorage ca bază de date.
 
-| Membru | Contact | Rol și responsabilități |
-| --- | --- | --- |
-| Todoran Paul | paul.todoran05@e-uvt.ro | Project Management / QA / Fullstack Dev: planificare, integrare frontend–backend, teste de acceptanță și coordonarea livrărilor. |
-| Tatarasanu Timea | timea.tatarasanu05@e-uvt.ro | Frontend Dev / Designer: ecrane, navigare, interfață responsive, formulare și vizualizarea progresului. |
-| Solia Anemona | anemona.solia05@e-uvt.ro | Backend Dev / DB Dev: API REST, autentificare, schema bazei de date, persistență și calculul statisticilor/PR. |
+## Instalare și rulare
 
-## Funcționalități propuse
+Din rădăcina repository-ului:
 
-Versiunea minimă livrabilă (MVP) include toate funcționalitățile obligatorii:
+```powershell
+npm ci
+Copy-Item .env.example .env
+```
 
-- Înregistrare, autentificare, deconectare și gestionarea profilului.
-- Bibliotecă de exerciții cu filtrare după grupa musculară și tip.
-- Workout Planner: programe, zile de antrenament, exerciții, serii și repetări planificate.
-- Workout Logger: înregistrarea rezultatelor efective și finalizarea sesiunilor.
-- Workout History: listă cronologică și detaliile sesiunilor salvate.
-- PR Tracking: evidențierea celei mai mari greutăți efectuate pentru fiecare exercițiu.
-- Progress Dashboard: greutate maximă, volum și frecvență, filtrate pe perioadă.
+Pe Linux/macOS, copierea se face cu `cp .env.example .env`. Fișierul `.env` este ignorat de Git. Schimbă `JWT_SECRET` cu un secret aleator de minimum 32 de caractere înainte de găzduire.
 
-Extensiile opționale sunt șabloanele explicite de antrenament, compararea perioadelor, exercițiile personalizate și realizările pentru consecvență. Reutilizarea unui program existent face parte din MVP; salvarea lui într-o colecție separată de șabloane este opțională.
+**1. Pornește o singură variantă de PostgreSQL.**
 
-Aplicația nu oferă diagnostic, interpretare clinică, recomandări medicale automate sau programe generate din evaluări medicale.
+Varianta fără Docker (terminal separat, păstrat deschis):
 
-## Tehnologii alese
+```powershell
+npm run db:local
+```
 
-| Zonă | Tehnologii | Utilizare |
-| --- | --- | --- |
-| Frontend | React, TypeScript | Interfață interactivă și contracte de date tipizate. |
-| Stilizare | Tailwind CSS | Ecrane responsive și stiluri consistente. |
-| Grafice | Recharts | Vizualizarea progresului din datele furnizate de API. |
-| Backend | Node.js, Express | API REST, validare și logică de business. |
-| Autentificare | JWT | Identificarea utilizatorului în cererile autentificate. |
-| Bază de date | PostgreSQL | Persistența datelor și relațiilor dintre acestea. |
+Aceasta pornește PostgreSQL 18 local la portul 5432, folosind credențialele din `.env`. Baza este păstrată în `.local-postgres/` între porniri. Comanda este exclusiv pentru dezvoltare; folosește dependențele dev. În Linux trebuie rulată ca utilizator obișnuit, nu root. Pentru un cluster local existent nu schimba parola din `.env` fără a o schimba și în PostgreSQL.
 
-Echipa are experiență anterioară cu aceste tehnologii. Alegerea este preliminară; eventualele modificări vor fi documentate înainte de implementare.
+Alternativ, cu Docker Desktop pornit:
+
+```powershell
+docker compose up -d --wait
+```
+
+Compose pornește PostgreSQL 17 cu volum persistent `pushr_data`. Nu porni simultan ambele variante pe 5432. Dacă folosești o instalare proprie, creează baza și configurează `DATABASE_URL` în `.env`.
+
+**2. În alt terminal, inițializează și pornește aplicația:**
+
+```powershell
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Deschide **http://localhost:5173**. Folosește exact această origine, conform `APP_ORIGIN`; `127.0.0.1` este o origine diferită pentru validarea cererilor de scriere. Vite trimite `/api` către Express la `127.0.0.1:3001`. Migrarea și seed-ul pot fi repetate fără duplicate. Seed-ul creează doar catalogul, fără cont implicit sau performanțe inventate. Creează cont din interfață.
+
+`Ctrl+C` oprește aplicația; în terminalul `db:local`, oprește baza. Datele salvate rămân. Pentru varianta Docker, `docker compose stop` oprește serviciul păstrând volumul.
+
+## Probă funcțională
+
+1. Creează contul „Alex”, `alex@example.com`, parolă `Pushr-demo-2026!`, apoi autentifică-te.
+2. În Exerciții, caută `Bench`, selectează `Piept` și `Bară`. Apare Bench Press, fără imagine.
+3. În Recorduri → Înregistrează performanță, selectează Bench Press.
+4. Adaugă și salvează seriile `60 kg × 8`, `65 kg × 6`, `65 kg × 5`.
+5. Reîncarcă pagina: cele trei serii salvate trebuie să existe. Finalizează sesiunea.
+6. Rezultatul este PR `65 kg` și volum `1.195 kg × repetări`. Recordul, istoricul și graficul trebuie să afișeze datele contului.
+7. O sesiune ulterioară cu `65 kg` nu generează un record nou; `70 kg` îl îmbunătățește.
+
+0 kg este permis pentru exerciții fără greutate externă. Limite: maximum 100 de serii/sesiune, 0–9999,99 kg cu două zecimale și 1–1000 repetări/serie. Butonul de finalizare cere ca toate rândurile introduse să fie salvate sau eliminate.
+
+## Verificări și build
+
+```powershell
+npm run typecheck
+npm test
+npm run build
+```
+
+Testele pornesc o bază temporară separată pe portul 15439 și nu folosesc `DATABASE_URL` sau datele aplicației. `TEST_PG_PORT` poate schimba portul. Pentru rezultate și verificările vizuale încă necesare, vezi [docs/testing.md](docs/testing.md).
+
+Pentru a proba build-ul local, oprește serverul dev, setează `APP_ORIGIN=http://localhost:3001` în mediul terminalului sau `.env`, apoi:
+
+```powershell
+npm start
+```
+
+Deschide `http://localhost:3001`. Express servește `frontend/dist` și API-ul din aceeași origine. La revenirea la `npm run dev`, restabilește `APP_ORIGIN=http://localhost:5173`. Pentru găzduire: `NODE_ENV=production`, `APP_ORIGIN` cu HTTPS, secret propriu, PostgreSQL administrat și reverse proxy HTTPS către API-ul care ascultă pe loopback. Cookie-ul primește `Secure` în producție. Nu este inclus un deployment public.
 
 ## Documentație
 
-- [Cerințe și priorități](docs/requirements.md)
-- [Scenarii de utilizare și criterii de verificare](docs/use-cases.md)
-- [Wireframe-uri, mockup-uri și fluxuri de navigare](docs/wireframes/README.md)
-- [Arhitectura aplicației și diagrama componentelor](docs/architecture.md)
-- [Model de date, diagrama ERD și endpoint-uri](docs/data-model.md)
-- [Plan de implementare și responsabilități](docs/implementation-plan.md)
+- [Arhitectura implementată](docs/architecture.md)
+- [Model de date și contract API](docs/data-model.md)
+- [Testare, rezultate și limitări](docs/testing.md)
+- [Cerințele întregului MVP](docs/requirements.md)
+- [Scenarii de utilizare țintă](docs/use-cases.md)
+- [Wireframe-uri și navigare](docs/wireframes/README.md)
+- [Planul de implementare](docs/implementation-plan.md)
 
-Repository: [Paul-Teodor-Todoran/Pushr](https://github.com/Paul-Teodor-Todoran/Pushr).
+## Echipa
+
+| Membru | Contact | Responsabilități |
+| --- | --- | --- |
+| Todoran Paul | paul.todoran05@e-uvt.ro | Project Management, QA, Fullstack Dev |
+| Tatarasanu Timea | timea.tatarasanu05@e-uvt.ro | Frontend Dev, Designer |
+| Solia Anemona | anemona.solia05@e-uvt.ro | Backend Dev, DB Dev |

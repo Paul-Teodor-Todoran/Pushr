@@ -60,6 +60,10 @@ Se propun teste unitare pentru formulele de volum/PR și intervale, teste de int
 | Istoric afectat de modificarea programelor | Copii ale configurației în sesiuni și teste după editarea programului. |
 | Timp insuficient înaintea predării | Rezervarea I6 pentru stabilizare și eliminarea extensiilor înainte de reducerea funcțiilor obligatorii. |
 
-## Rezultatul acestei etape
+## Starea implementării — 2 decembrie 2026
 
-Se livrează documentația preliminară, inclusiv wireframe-urile, mockup-urile și diagramele. Implementarea și publicarea aplicației, precum și configurarea regulilor GitHub, sunt activități viitoare. Planul descrie pașii următori ai echipei.
+Fundația I1 și conturile/catalogul I2 sunt implementate. Incrementul include suplimentar un PR tracker bazat pe sesiuni rapide cu un singur exercițiu, salvarea și modificarea seriilor în curs, finalizare atomică, istoric, dashboard și graficul maximelor zilnice. Acest flux permite folosirea PR-urilor înaintea planner-ului complet.
+
+I3–I5 rămân planul pentru programe/zile/ținte, sesiuni cu mai multe exerciții și progres pe intervale/frecvență. UC-02 și UC-04 integral nu sunt încă livrate; UC-03 este verificat la nivel API pentru o sesiune rapidă, fără zi de program. Pentru comportamentul efectiv și verificări, documentele authoritative sunt [README](../README.md), [arhitectura](architecture.md), [modelul de date](data-model.md) și [testarea](testing.md). Cerințele Must ale întregului MVP nu sunt declarate toate îndeplinite.
+
+Codul este local; publicarea aplicației și regulile GitHub nu sunt configurate. Wireframe-urile și imaginile originale sunt păstrate ca referințe. Testarea vizuală asistată în browser nu a putut fi finalizată în mediul de implementare.
