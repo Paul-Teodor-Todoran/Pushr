@@ -1,9 +1,10 @@
+import { ExerciseGuide } from '../ExerciseGuide';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, CalendarPlus, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { api, json, useAction, useResource } from '../api';
 import { Empty, Notice, Pager, Status, useUnsavedChanges } from '../components';
-import type { Day, Exercise, Page, Program, Session, Target } from '../types';
+import type { Day, ExerciseOption, Page, Program, Session, Target } from '../types';
 import { useOwner } from './Clients';
 import { Exercises } from './Exercises';
 
@@ -41,8 +42,8 @@ export function Start({source,resume=false}: {source:{programDayId:string}|{cale
     navigate((session.status==='completed'?'/history/':'/sessions/')+session.id);
   })}><Play size={16}/>{resume?'Continuă sesiunea':'Începe antrenamentul'}</button><Notice error={action.error}/></div>;
 }
-export function Targets({items}: {items: {name:string;targetSets:number|null;targetReps:number|null}[]}) {
-  return <ol>{items.map((x,i)=><li className="target-line" key={i}><span>{x.name}</span>
+export function Targets({items}: {items: {name:string;exerciseDbId?:string|null;targetSets:number|null;targetReps:number|null}[]}) {
+  return <ol>{items.map((x,i)=><li className="target-line" key={i}><span>{x.name}<ExerciseGuide movement={x}/></span>
     {x.targetSets && <strong className="pill purple">{x.targetSets} × {x.targetReps}</strong>}</li>)}</ol>;
 }
 export function ProgramPage({edit=false}: {edit?:boolean}) {
@@ -87,9 +88,9 @@ function move<T>(items:T[],index:number,delta:number) {
   if (delta) next.splice(index+delta,0,item);
   return next;
 }
-function Picker({onClose}:{onClose:(items:Exercise[])=>void}) {
+function Picker({onClose}:{onClose:(items:ExerciseOption[])=>void}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [items,setItems] = useState<Exercise[]>([]);
+  const [items,setItems] = useState<ExerciseOption[]>([]);
   useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close();},[]);
   return <dialog ref={dialog} onCancel={()=>onClose([])} aria-label="Adaugă exerciții">
     <Exercises selected={items} onToggle={item=>setItems(items.some(x=>x.id===item.id)?items.filter(x=>x.id!==item.id):[...items,item])}/>
@@ -139,7 +140,7 @@ export function Editor({program}: {program?:Program}) {
             <label>Ziua săptămânii<select value={d.weekday ?? 0} onChange={e=>patch(i,{weekday:Number(e.target.value)||null})}>
               {weekdays.map((name,n)=><option key={n} value={n}>{name}</option>)}</select></label></div>
           {d.exercises.map((x,j)=><div className="plan-row" key={j}>
-            <strong>{j+1}. {x.name}</strong>
+            <div><strong>{j+1}. {x.name}</strong><ExerciseGuide movement={x}/></div>
             {(['targetSets','targetReps'] as const).map(field=><label key={field}>{field==='targetSets'?'Serii':'Repetări'}
               <input type="number" min={1} required max={field==='targetSets'?100:1000} value={x[field] || ''}
                 onChange={e=>patch(i,{exercises:d.exercises.map((item,k)=>k===j?{...item,[field]:Number(e.target.value)}:item)})}/></label>)}
@@ -155,7 +156,7 @@ export function Editor({program}: {program?:Program}) {
       </fieldset>
     </form>
     {picker!==undefined && <Picker onClose={items=>{
-      if (items.length) patch(picker,{exercises:[...days[picker].exercises,...items.map(x=>({exerciseId:x.id,name:x.name,targetSets:3,targetReps:8}))]});
+      if (items.length) patch(picker,{exercises:[...days[picker].exercises,...items.map(x=>({exerciseId:x.id,name:x.name,exerciseDbId:x.exerciseDbId,targetSets:3,targetReps:8}))]});
       setPicker(undefined);
     }}/>}
   </>;

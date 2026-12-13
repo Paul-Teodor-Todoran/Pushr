@@ -8,6 +8,7 @@ import type pg from 'pg';
 import type { Config } from './config.js';
 import { HttpError, errorHandler } from './http.js';
 import { authModule } from './modules/auth.js';
+import { exerciseDbModule } from './modules/exercise-db.js';
 import { catalogModule } from './modules/catalog.js';
 import { sessionsModule } from './modules/sessions.js';
 import { progressModule } from './modules/progress.js';
@@ -16,7 +17,7 @@ import { programsModule } from './modules/programs.js';
 import { calendarModule } from './modules/calendar.js';
 export async function createApp(pool: pg.Pool, config: Config) {
   const app = express(); app.disable('x-powered-by');
-  app.use(helmet());
+  app.use(helmet({contentSecurityPolicy:{directives:{imgSrc:["'self'","data:","https://static.exercisedb.dev"]}}}));
   app.use((req,res,next) => {
     res.locals.requestId = randomUUID(); res.setHeader('X-Request-ID',res.locals.requestId);
     const start = Date.now();
@@ -35,7 +36,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
   app.use('/api/v1', auth.requireAuth, (req,res,next) => {
     if (!['GET','HEAD','OPTIONS'].includes(req.method)) return auth.requireCsrf(req,res,next);
     next();
-  }, catalogModule(pool), associationsModule(pool), programsModule(pool), calendarModule(pool), sessionsModule(pool), progressModule(pool));
+  }, exerciseDbModule(), catalogModule(pool), associationsModule(pool), programsModule(pool), calendarModule(pool), sessionsModule(pool), progressModule(pool));
   app.use('/api', () => { throw new HttpError(404,'NOT_FOUND','Endpoint-ul nu a fost găsit.'); });
   const frontend = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
   if (existsSync(frontend)) {

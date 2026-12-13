@@ -1,3 +1,4 @@
+import { ExerciseGuide } from '../ExerciseGuide';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -56,6 +57,7 @@ export function Progress() {
   const catalog = useResource<ExerciseOption[]>('/exercises/options');
   const records = useResource<PersonalRecord[]>('/records');
   const exerciseId = params.get('exerciseId') || records.data?.[0]?.exerciseId || '';
+  const movement = catalog.data?.find(x=>x.id===exerciseId);
   const record = records.data?.find(x=>x.exerciseId===exerciseId);
   const query = new URLSearchParams({exerciseId,from,to}).toString();
   const [compare,setCompare] = useState(false);
@@ -73,7 +75,8 @@ export function Progress() {
     </form>}
     {record && <div className="info-banner"><p><strong>Record personal, toate sesiunile</strong> · {record.name} · {number(record.bestWeightKg)} kg · {date(record.achievedAt,user!.timezone)}</p></div>}
     {exerciseId && <>
-      <Metrics query={query} title={catalog.data?.find(x=>x.id===exerciseId)?.name ?? 'Progres'}/>
+      {movement && <ExerciseGuide movement={movement}/>}
+      <Metrics query={query} title={movement?.name ?? 'Progres'}/>
       <button className="text-link mb-5" aria-expanded={compare} onClick={()=>{setCompare(!compare);setSecond('');}}>{compare?'Ascunde comparația':'Compară cu o altă perioadă'}</button>
       {compare && <><form className="panel filter-panel control-row mb-6" onSubmit={e=>{
         e.preventDefault();const data = new FormData(e.currentTarget);

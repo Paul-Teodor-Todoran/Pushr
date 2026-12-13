@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -19,7 +20,7 @@ type Plan = z.infer<typeof program>;
 const allowed = 'p.user_id=$1 AND ($2::uuid IS NULL OR p.association_id=$2)';
 const columns = `p.id,p.name,p.description,p.is_template AS "isTemplate",
   (SELECT json_agg(json_build_object('id',d.id,'name',d.name,'weekday',d.weekday,
-    'sessionId',s.id,'exercises',(SELECT json_agg(json_build_object('exerciseId',e.id,'name',e.name,
+    'sessionId',s.id,'exercises',(SELECT json_agg(json_build_object('exerciseId',e.id,'name',e.name,'exerciseDbId',e.exercise_db_id,
       'targetSets',x.target_sets,'targetReps',x.target_reps) ORDER BY x.position)
       FROM planned_exercises x JOIN exercises e ON e.id=x.exercise_id WHERE x.program_day_id=d.id))
     ORDER BY d.position)
@@ -29,6 +30,32 @@ const columns = `p.id,p.name,p.description,p.is_template AS "isTemplate",
 async function read(db: pg.PoolClient, owner: Owner, id: string) {
   const {rows} = await db.query(`SELECT ${columns} FROM programs p WHERE ${allowed} AND p.id=$3`,[owner.id,owner.associationId,id]);
   return rows[0] ?? missing();
+}
+// A trainer may explicitly assign a linked movement. Copy the local label and
+// reference into the client's account, never the trainer's personal results.
+async function assignMovements(db: pg.PoolClient, owner: Owner, items: Plan['days'][number]['exercises']) {
+  const ids = items.map(x=>x.exerciseId);
+  if (!owner.associationId) return ids;
+  const {rows} = await db.query(`SELECT id,exercise_db_id FROM exercises
+    WHERE id=ANY($1::uuid[]) AND user_id=$2 AND exercise_db_id IS NOT NULL`,[ids,owner.trainerId]);
+  for (const source of rows) {
+    // Keep an association's label independent of private entries and previous trainers.
+    const findCopy = async () => (await db.query(`SELECT id FROM exercises WHERE user_id=$1 AND association_id=$2 AND exercise_db_id=$3`,
+      [owner.id,owner.associationId,source.exercise_db_id])).rows[0];
+    let copy = await findCopy();
+    if (!copy) {
+      for (const suffix of ['', ' · plan ' + randomUUID().slice(0,8)]) {
+        const inserted = await db.query(`INSERT INTO exercises(user_id,association_id,name,muscle_group_id,type,exercise_db_id)
+          SELECT $1,$2,left(name,120-length($4::text))||$4,muscle_group_id,type,exercise_db_id FROM exercises WHERE id=$3
+          ON CONFLICT DO NOTHING RETURNING id`,[owner.id,owner.associationId,source.id,suffix]);
+        copy = inserted.rows[0] ?? await findCopy();
+        if (copy) break;
+      }
+    }
+    if (!copy) throw new HttpError(409,'EXERCISE_CONFLICT','Exercițiul nu poate fi atribuit. Reîncearcă salvarea.');
+    for (const [i,id] of ids.entries()) if (id.toLowerCase()===source.id) ids[i]=copy.id;
+  }
+  return ids;
 }
 async function save(db: pg.PoolClient, owner: Owner, input: Plan, id?: string) {
   const {name,description,days} = input;
@@ -63,10 +90,11 @@ async function save(db: pg.PoolClient, owner: Owner, input: Plan, id?: string) {
       dayId = (await db.query(`INSERT INTO program_days(program_id,user_id,name,weekday,position)
         VALUES($1,$2,$3,$4,$5) RETURNING id`,[id,owner.id,day.name,day.weekday,index+1])).rows[0].id;
     }
+    const exerciseIds = await assignMovements(db,owner,day.exercises);
     const inserted = await db.query(`INSERT INTO planned_exercises(program_day_id,exercise_id,position,target_sets,target_reps)
       SELECT $1,e.id,x.position,x.sets,x.reps FROM unnest($2::uuid[],$3::int[],$4::int[]) WITH ORDINALITY
-      AS x(id,sets,reps,position) JOIN exercises e ON e.id=x.id WHERE e.user_id IS NULL OR e.user_id=$5`,
-      [dayId,day.exercises.map(x => x.exerciseId),day.exercises.map(x => x.targetSets),day.exercises.map(x => x.targetReps),owner.associationId ? null : owner.id]);
+      AS x(id,sets,reps,position) JOIN exercises e ON e.id=x.id WHERE e.user_id IS NULL OR (e.user_id=$5 AND ($6::uuid IS NULL OR e.association_id=$6))`,
+      [dayId,exerciseIds,day.exercises.map(x => x.targetSets),day.exercises.map(x => x.targetReps),owner.id,owner.associationId]);
     if (inserted.rowCount !== day.exercises.length) missing();
   }
   return read(db,owner,id!);
@@ -89,8 +117,8 @@ export function programsModule(pool: pg.Pool) {
     if (!source.isTemplate) missing();
     if (owner.associationId && (await db.query(`SELECT 1 FROM program_days d
       JOIN planned_exercises x ON x.program_day_id=d.id JOIN exercises e ON e.id=x.exercise_id
-      WHERE d.program_id=$1 AND d.archived_at IS NULL AND e.user_id IS NOT NULL`,[source.id])).rowCount)
-      throw new HttpError(422,'PRIVATE_EXERCISE','Pentru clienți, alege un șablon cu exerciții standard.');
+      WHERE d.program_id=$1 AND d.archived_at IS NULL AND e.user_id IS NOT NULL AND e.exercise_db_id IS NULL`,[source.id])).rowCount)
+      throw new HttpError(422,'PRIVATE_EXERCISE','Pentru clienți, alege un șablon cu exerciții standard sau legate la ExerciseDB.');
     const days = source.days.map((d: Plan['days'][number]) => ({name:d.name,weekday:d.weekday,exercises:d.exercises}));
     return save(db,owner,{name:source.name,description:source.description,days});
   },201));

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { UserPlus } from 'lucide-react';
 import { api, json, useAction, useResource } from '../api';
 import { useAuth } from '../auth';
@@ -17,6 +17,7 @@ export function useOwner() {
   return {client,base:client ? '/clients/'+client.clientId : '',timezone:client?.timezone ?? user!.timezone};
 }
 export function Associations({trainer=false}: {trainer?:boolean}) {
+  const {user} = useAuth();
   const result = useResource<Association[]>('/associations');
   const [email,setEmail] = useState('');
   const [message,setMessage] = useState('');
@@ -31,6 +32,7 @@ export function Associations({trainer=false}: {trainer?:boolean}) {
       result.retry();
     });
   }
+  if (trainer && !user?.isTrainer) return <Navigate to="/profile" replace/>;
   return <section className="form-stack">
     {trainer ? <><div className="page-heading"><h1>Clienți<span className="text-purple">.</span></h1></div>
       <form className="panel filter-panel form-stack" onSubmit={e=>{

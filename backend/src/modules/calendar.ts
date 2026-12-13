@@ -41,11 +41,11 @@ export function calendarModule(pool: pg.Pool) {
     SELECT day::text AS date,entry AS "calendarEntryId",session AS "sessionId",name,status,
       editable AND session IS NULL AS "canEdit",
       CASE WHEN session IS NULL THEN
-        (SELECT json_agg(json_build_object('name',e.name,'targetSets',x.target_sets,'targetReps',x.target_reps) ORDER BY x.position)
+        (SELECT json_agg(json_build_object('name',e.name,'exerciseDbId',e.exercise_db_id,'targetSets',x.target_sets,'targetReps',x.target_reps) ORDER BY x.position)
          FROM planned_exercises x JOIN exercises e ON e.id=x.exercise_id WHERE x.program_day_id=source)
       ELSE
-        (SELECT json_agg(json_build_object('name',exercise_name_snapshot,'targetSets',target_sets,'targetReps',target_reps) ORDER BY position)
-         FROM session_exercises WHERE session_id=session)
+        (SELECT json_agg(json_build_object('name',exercise_name_snapshot,'exerciseDbId',e.exercise_db_id,'targetSets',target_sets,'targetReps',target_reps) ORDER BY position)
+         FROM session_exercises sx JOIN exercises e ON e.id=sx.exercise_id WHERE session_id=session)
       END AS exercises
     FROM entries ORDER BY day,name,entry,session`,[owner.id,range.from,range.to,owner.timezone,owner.associationId]);
     return {timezone:owner.timezone,entries:rows};

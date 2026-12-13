@@ -10,7 +10,7 @@ export function progressModule(pool: pg.Pool) {
   });
   router.get('/records', async (req,res) => {
     const { exerciseId } = z.object({ exerciseId: uuid.optional() }).strict().parse(req.query);
-    const { rows } = await pool.query(`SELECT p.id,p.exercise_id AS "exerciseId",e.name,p.best_weight_kg AS "bestWeightKg",p.achieved_at AS "achievedAt",s.reps
+    const { rows } = await pool.query(`SELECT p.id,p.exercise_id AS "exerciseId",e.name,e.exercise_db_id AS "exerciseDbId",p.best_weight_kg AS "bestWeightKg",p.achieved_at AS "achievedAt",s.reps
       FROM personal_records p JOIN exercises e ON e.id=p.exercise_id JOIN performed_sets s ON s.id=p.performed_set_id WHERE p.user_id=$1 AND ($2::uuid IS NULL OR p.exercise_id=$2) ORDER BY p.achieved_at DESC,e.name`, [res.locals.auth.id,exerciseId ?? null]); res.json(rows);
   });
   const filter = z.object({...period,exerciseId:uuid.optional()});

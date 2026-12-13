@@ -1,3 +1,4 @@
+import { ExerciseGuide } from '../ExerciseGuide';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Trophy } from 'lucide-react';
@@ -9,11 +10,13 @@ import { date, number, type PersonalRecord, type ProgressDay } from '../types';
 export function Records() {
   const records = useResource<PersonalRecord[]>('/records'); const [search,setSearch] = useState(''); const [selected,setSelected] = useState(''); const {user} = useAuth();
   const exerciseId = selected || records.data?.[0]?.exerciseId;
+  const movement = records.data?.find(r=>r.exerciseId===exerciseId);
   const visible = records.data?.filter(item => item.name.toLowerCase().includes(search.toLowerCase()));
   return <><div className="page-heading"><div><span className="eyebrow">DOVADA EFORTULUI TĂU</span><h1>Recorduri personale<span className="text-purple">.</span></h1><p className="muted">Compară-te cu tine. Urmărește cât de departe ai ajuns.</p></div><Link to="/records/new" className="button primary"><Plus size={18}/> Înregistrează performanță</Link></div>
   <div className="info-banner"><Trophy size={23}/><p><strong>Un record. O nouă limită.</strong> PR-ul este cea mai mare greutate externă ridicată într-o serie, cu cel puțin o repetare. O greutate egală nu creează un record nou.</p></div>
   <section className="panel records-panel"><div className="section-heading"><h2>Cele mai bune performanțe</h2><span className="pill">Toate sesiunile</span></div><SearchBox value={search} onChange={setSearch}/><Status {...records}/>
   {visible && (visible.length ? <div className="record-list">{visible.map(r => <button className={`record-row selectable ${exerciseId === r.exerciseId ? 'selected' : ''}`} onClick={() => setSelected(r.exerciseId)} key={r.id} aria-pressed={exerciseId === r.exerciseId}><span className="row-icon"><Trophy size={22}/></span><div><strong>{r.name}</strong><span>{date(r.achievedAt,user!.timezone)} · {r.reps} repetări</span></div><strong>{number(r.bestWeightKg)} <small>kg</small></strong></button>)}</div> : <Empty title={search ? 'Niciun record găsit' : 'Primul record te așteaptă'}><p>{search ? 'Încearcă alt nume.' : 'Înregistrează o sesiune și finalizeaz-o pentru a stabili primul PR.'}</p>{!search && <Link className="button primary" to="/records/new">Adaugă prima performanță</Link>}</Empty>)}</section>
+  {movement && <ExerciseGuide movement={movement}/>}
   {exerciseId && <Progress exerciseId={exerciseId} name={records.data?.find(r => r.exerciseId === exerciseId)?.name ?? ''}/>}</>;
 }
 function Progress({exerciseId,name}: {exerciseId: string;name: string}) {

@@ -26,8 +26,9 @@ export function useResource<T>(path: string) {
   const [data,setData] = useState<T>(); const [error,setError] = useState(''); const [loading,setLoading] = useState(true); const [version,setVersion] = useState(0);
   useEffect(() => {
     let active = true; setLoadedPath(path); setLoading(true); setData(undefined); setError('');
-    api<T>(path).then(value => { if (active) setData(value); }).catch(error => { if (active) setError(error.message); }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    const controller = new AbortController();
+    api<T>(path,{signal:controller.signal}).then(value => { if (active) setData(value); }).catch(error => { if (active) setError(error.message); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; controller.abort(); };
   },[path,version]);
   return { data: path === loadedPath ? data : undefined,error: path === loadedPath ? error : '',loading: loading || path !== loadedPath,retry: () => setVersion(v => v+1) };
 }

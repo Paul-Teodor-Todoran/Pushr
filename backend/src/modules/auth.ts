@@ -75,6 +75,12 @@ export async function authModule(pool: pg.Pool, config: Config) {
   router.get('/me', requireAuth, (_req, res) => {
     const { id,email,displayName,timezone,isTrainer } = res.locals.auth; res.json({ id,email,displayName,timezone,isTrainer });
   });
+  router.put('/me/trainer', requireAuth, requireCsrf, async (req,res) => {
+    z.object({}).strict().parse(req.body ?? {});
+    const {id,email,displayName,timezone} = res.locals.auth;
+    await pool.query('INSERT INTO trainers(user_id) VALUES($1) ON CONFLICT DO NOTHING',[id]);
+    res.json({id,email,displayName,timezone,isTrainer:true});
+  });
   router.patch('/me', requireAuth, requireCsrf, async (req, res) => {
     const input = profileSchema.strict().parse(req.body);
     const { rows } = await pool.query(`UPDATE users SET display_name=$1,timezone=$2 WHERE id=$3 RETURNING ${userColumns}`, [input.displayName,input.timezone,res.locals.auth.id]); res.json(rows[0]);

@@ -6,7 +6,7 @@ import { HttpError, uuid } from '../http.js';
 
 export function missing(): never { throw new HttpError(404,'NOT_FOUND','Resursa nu a fost găsită.'); }
 export const paths = (path: string) => [path, '/clients/:clientId' + path];
-export type Owner = { id: string; timezone: string; associationId: string | null };
+export type Owner = { id: string; timezone: string; associationId: string | null; trainerId?: string };
 type Operation = (db: pg.PoolClient, owner: Owner, req: Request, actor: string) => Promise<unknown>;
 
 // Keep the association locked until the operation finishes, including reads spanning several queries.
@@ -21,6 +21,7 @@ export function scoped(pool: pg.Pool, work: Operation, status = 200): RequestHan
           WHERE a.trainer_id=$1 AND a.client_id=$2 AND a.status='active' FOR SHARE OF a`,
           [actor.id,uuid.parse(req.params.clientId)]);
         owner = rows[0] ?? missing();
+        owner.trainerId = actor.id;
       }
       return work(db,owner,req,actor.id);
     });

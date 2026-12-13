@@ -9,12 +9,12 @@ type Queryable = pg.Pool | pg.PoolClient;
 async function detail(db: Queryable, id: string, userId: string) {
   const session = (await db.query('SELECT id,program_day_id AS "programDayId",calendar_entry_id AS "calendarEntryId",name_snapshot AS name,status,started_at AS "startedAt",completed_at AS "completedAt" FROM workout_sessions WHERE id=$1 AND user_id=$2', [id,userId])).rows[0];
   if (!session) throw new HttpError(404,'NOT_FOUND','Sesiunea nu a fost găsită.');
-  const exercises = (await db.query(`SELECT e.id,e.exercise_id AS "exerciseId",e.exercise_name_snapshot AS name,
+  const exercises = (await db.query(`SELECT e.id,e.exercise_id AS "exerciseId",e.exercise_name_snapshot AS name,c.exercise_db_id AS "exerciseDbId",
     e.target_sets AS "targetSets",e.target_reps AS "targetReps",
     coalesce(json_agg(json_build_object('id',p.id,'setNumber',p.set_number,'weightKg',p.weight_kg::text,'reps',p.reps)
       ORDER BY p.set_number) FILTER (WHERE p.id IS NOT NULL),'[]') AS sets
-    FROM session_exercises e LEFT JOIN performed_sets p ON p.session_exercise_id=e.id
-    WHERE e.session_id=$1 GROUP BY e.id ORDER BY e.position`,[id])).rows;
+    FROM session_exercises e JOIN exercises c ON c.id=e.exercise_id LEFT JOIN performed_sets p ON p.session_exercise_id=e.id
+    WHERE e.session_id=$1 GROUP BY e.id,c.exercise_db_id ORDER BY e.position`,[id])).rows;
   const newRecords = (await db.query('SELECT p.id,e.name,p.previous_weight_kg AS "previousWeightKg",p.new_weight_kg AS "newWeightKg" FROM pr_events p JOIN exercises e ON e.id=p.exercise_id WHERE p.session_id=$1 ORDER BY e.name', [id])).rows;
   const volume = (await db.query('SELECT coalesce(sum(p.weight_kg*p.reps),0)::numeric(20,2)::text AS volume FROM performed_sets p JOIN session_exercises e ON e.id=p.session_exercise_id WHERE e.session_id=$1', [id])).rows[0].volume;
   return { ...session, exercises, newRecords, volume };

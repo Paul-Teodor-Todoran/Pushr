@@ -9,7 +9,7 @@ import { Start, Targets } from './Programs';
 
 interface Entry {
   date:string; name:string; status:'planned'|'completed'|'in_progress'; sessionId:string|null;
-  calendarEntryId:string|null; canEdit:boolean; exercises:{name:string;targetSets:number|null;targetReps:number|null}[];
+  calendarEntryId:string|null; canEdit:boolean; exercises:{name:string;exerciseDbId?:string|null;targetSets:number|null;targetReps:number|null}[];
 }
 const labels = {planned:'Planificat',completed:'Finalizat',in_progress:'În curs'};
 function Schedule({selected,initial,reload}:{selected:string;initial:string;reload:()=>void}) {

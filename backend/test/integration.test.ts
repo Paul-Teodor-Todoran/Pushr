@@ -6,11 +6,15 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import EmbeddedPostgres from 'embedded-postgres';
 import request from 'supertest';
+import express from 'express';
+import { exerciseDbModule } from '../src/modules/exercise-db.js';
+import { errorHandler } from '../src/http.js';
 import type { Express } from 'express';
 import { createApp } from '../src/app.js';
 import { createPool } from '../src/database/db.js';
 import { migrate } from '../src/database/migrate.js';
 import { seed } from '../src/database/seed.js';
+import { guides } from '../../frontend/src/guides.js';
 const origin = 'http://localhost:5173';
 const password = 'Test-only-password-123';
 const testPort = Number(process.env.TEST_PG_PORT ?? 15439);
@@ -39,8 +43,18 @@ async function session(auth: Awaited<ReturnType<typeof account>>,exerciseId: str
   return {id,sx};
 }
 test('migration and seed are repeatable; catalog contains 34 unique exercises', async () => {
-  const count = await pool.query('SELECT count(*)::int AS count FROM exercises'); assert.equal(count.rows[0].count,34);
-  assert.equal((await pool.query('SELECT count(*)::int AS count FROM schema_migrations')).rows[0].count,3);
+  const {rows} = await pool.query('SELECT name FROM exercises');
+  assert.equal(rows.length,34);
+  assert.deepEqual(new Set(rows.map(x=>x.name)),new Set(guides.keys()));
+  for (const {ref,photo,description} of guides.values()) {
+    assert.match(ref,/^[A-Za-z0-9_-]{1,48}$/);
+    assert.ok(description.trim());
+    for (const index of [0,1]) {
+      const file = await readFile(new URL(`../../frontend/public/exercises/${photo}-${index}.jpg`,import.meta.url));
+      assert.equal(file.readUInt16BE(0),0xffd8);
+    }
+  }
+  assert.equal((await pool.query('SELECT count(*)::int AS count FROM schema_migrations')).rows[0].count,4);
 });
 test('upgrading a quick workout preserves the set and PR without retroactive targets',async () => {
   await pool.query('CREATE DATABASE pushr_upgrade');
@@ -234,7 +248,12 @@ test('trainer consent, independent copies, read-only client sessions and immedia
   const client = '/clients/'+a.user.id, other = '/clients/'+b.user.id;
   const invite = (who:Account) => write('post','/associations',t).send({email:who.email});
   await invite(a).expect(404);
-  await pool.query('INSERT INTO trainers VALUES($1)',[t.user.id]);
+  await request(app).put('/api/v1/me/trainer').set('Origin',origin).set('Cookie',t.cookie).send({}).expect(403);
+  await write('put','/me/trainer',t).send({userId:a.user.id}).expect(422);
+  for (let i=0;i<2;i++) assert.equal((await write('put','/me/trainer',t).send({}).expect(200)).body.isTrainer,true);
+  assert.equal((await get(t,'/me')).body.isTrainer,true);
+  assert.equal((await get(a,'/me')).body.isTrainer,false);
+  await get(t,client+november).expect(404);
   const link = '/associations/'+(await invite(a).expect(201)).body.id;
   await write('patch','/me',a).send({displayName:'Alex',timezone:'Europe/Bucharest'}).expect(200);
   await invite(a).expect(409);
@@ -296,7 +315,7 @@ test('personal exercises remain private in searches, quick sessions, plans and t
   const program = (await write('post','/programs',a).send(input).expect(201)).body;
   await write('post','/sessions',a).send({programDayId:program.days[0].id}).expect(201);
   const templateId = (await write('post','/programs',a).send({...input,isTemplate:true}).expect(201)).body.id;
-  await pool.query('INSERT INTO trainers VALUES($1)',[a.user.id]);
+  await write('put','/me/trainer',a).send({}).expect(200);
   const link = (await write('post','/associations',a).send({email:b.email}).expect(201)).body.id;
   await write('patch','/associations/'+link,b).send({action:'accept'}).expect(200);
   await write('post','/clients/'+b.user.id+'/programs',a).send({templateId}).expect(422);
@@ -321,4 +340,57 @@ test('distinct training days award one achievement even when a session repeats a
   assert.equal(awards.length,1); assert.equal(awards[0].code,'three_days');
   const summary = (await get(a,'/stats/summary?exerciseId='+ex.exerciseId)).body;
   assert.equal(summary.sessions,3); assert.equal(summary.volume,'1100.00');
+});
+test('ExerciseDB validates filters, cursor, content and failures without needing internet',async ()=>{
+  await request(app).get('/api/v1/exercise-db').expect(401);
+  const a = await account();
+  await get(a,'/exercise-db?url=example.com').expect(422);
+  const sample = {exerciseId:'sample1',name:'Example',gifUrl:'https://static.exercisedb.dev/media/example.gif',
+    targetMuscles:['example'],secondaryMuscles:[],bodyParts:['arms'],equipments:['band'],instructions:['Step:1 Example']};
+  const calls:string[] = [];
+  const router = express();
+  router.use(exerciseDbModule(async url=>{
+    calls.push(String(url));
+    if (String(url).endsWith('/busy')) return new Response(null,{status:429});
+    if (String(url).endsWith('/invalid')) return Response.json({data:{...sample,exerciseId:'invalid',gifUrl:'https://example.com/image.gif'}});
+    if (String(url).endsWith('/sample1')) return Response.json({data:sample});
+    return Response.json({data:[sample],meta:{hasNextPage:true,total:13,nextCursor:'sample2'}});
+  }),errorHandler);
+  const list = (await request(router).get('/exercise-db?name=arm%20curl&after=abc').expect(200)).body;
+  assert.equal(new URL(calls[0]).searchParams.get('name'),'arm curl');
+  assert.equal(list.next,'sample2');
+  assert.deepEqual((await request(router).get('/exercise-db/sample1').expect(200)).body,sample);
+  await request(router).get('/exercise-db/busy').expect(429);
+  await request(router).get('/exercise-db/invalid').expect(503);
+});
+test('a linked guide follows the client copy, calendar, session and PR independently of trainer access',async ()=>{
+  const t = await account(), a = await account();
+  await write('put','/me/trainer',t).send({}).expect(200);
+  const invitation = (await write('post','/associations',t).send({email:a.email}).expect(201)).body;
+  await write('patch','/associations/'+invitation.id,a).send({action:'accept'}).expect(200);
+  const exerciseDbId='example1';
+  const data = {name:'Test exercise',muscleGroupId:(await exercise(t.cookie)).muscleGroupId,type:'other',exerciseDbId};
+  await write('post','/exercises',t).send({...data,exerciseDbId:'invalid/path'}).expect(422);
+  const source = (await write('post','/exercises',t).send(data).expect(201)).body;
+  const personal = (await write('post','/exercises',a).send(data).expect(201)).body;
+  await write('post','/exercises',a).send({...data,name:'Duplicate'}).expect(409);
+  const input = {name:'Example plan',days:[{name:'Day',exercises:[{exerciseId:source.id,targetSets:2,targetReps:6}]}]};
+  const template = (await write('post','/programs',t).send({...input,isTemplate:true}).expect(201)).body;
+  const prefix='/clients/'+a.user.id;
+  const plan = (await write('post',prefix+'/programs',t).send({templateId:template.id}).expect(201)).body;
+  const day = plan.days[0];
+  assert.notEqual(day.exercises[0].exerciseId,source.id);
+  assert.notEqual(day.exercises[0].exerciseId,personal.id);
+  const second = (await write('post',prefix+'/programs',t).send({templateId:template.id}).expect(201)).body;
+  assert.equal(second.days[0].exercises[0].exerciseId,day.exercises[0].exerciseId);
+  assert.equal(day.exercises[0].exerciseDbId,exerciseDbId);
+  const entry = (await write('post',prefix+'/calendar',t).send({programDayId:day.id,scheduledDate:'2026-11-02'}).expect(201)).body;
+  assert.equal((await get(a,november).expect(200)).body.entries[0].exercises[0].exerciseDbId,exerciseDbId);
+  await write('patch','/associations/'+invitation.id,t).send({action:'end'}).expect(200);
+  const active = (await write('post','/sessions',a).send({calendarEntryId:entry.id}).expect(201)).body;
+  assert.equal(active.exercises[0].exerciseDbId,exerciseDbId);
+  await write('put','/sessions/'+active.id+'/exercises/'+active.exercises[0].id+'/sets/1',a).send({weightKg:'20',reps:6}).expect(200);
+  await write('post','/sessions/'+active.id+'/complete',a).expect(200);
+  assert.equal((await get(a,'/records')).body[0].exerciseDbId,exerciseDbId);
+  await get(t,prefix+'/sessions/'+active.id).expect(404);
 });

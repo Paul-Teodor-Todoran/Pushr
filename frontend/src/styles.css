@@ -364,3 +364,34 @@ dialog::backdrop { background: #29233d80; }
   .section-heading > a { flex-shrink: 0; max-width: 45%; }
   .picker-footer .button { padding: 9px; }
 }
+
+/* Exercise photos and opt-in animation */
+.guide-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.guide-card h3, .guide-card .exercise-group { margin: 0; }
+.guide-card .equipment-tag { margin-top: auto; }
+.guide-summary { font-size: .85rem; color: #675c78; }
+.guide-cover, .guide-player { position: relative; display: flex; justify-content: center; align-items: center; background: #fff; width: 100%; }
+.guide-cover { overflow: hidden; height: 170px; border: 1px solid #eee8f5; border-radius: 12px; color: #7753ae; }
+.guide-cover:hover { border-color: #9c7ee0; }
+.guide-cover img,.guide-cover canvas,.guide-player img,.guide-player canvas { width: 100%; height: 100%; object-fit: contain; }
+.guide-cover span, .guide-trigger span { display: inline-flex; gap: 5px; align-items: center; font-weight: 600; }
+.guide-cover > span:last-child { position: absolute; bottom: 8px; right: 8px; padding: 6px 10px; border-radius: 20px; font-size: .76rem; background: #f3edffed; color: #5d30ae; }
+.guide-trigger { display: flex; padding: 6px 0; font-size: .8rem; }
+.guide-dialog { background: white; width: min(94vw,640px); padding: 25px; overflow-wrap: anywhere; }
+.guide-dialog p,.guide-dialog li { font-size: .92rem; color: #514763; line-height: 1.65; }
+.guide-dialog .text-link { font-size: .76rem; }
+.guide-photos { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-bottom: 8px; }
+.guide-photos img { width: 100%; aspect-ratio: 1.25; object-fit: contain; }
+.guide-photos figcaption { font-size: .79rem; text-align: center; color: #6a5a80; }
+.guide-player { height: 210px; border-top: 1px solid #eee8f5; margin: 15px 0; }
+.guide-player .button { position: absolute; right: 0; bottom: 0; }
+.guide-copy ol { list-style: decimal; padding-left: 20px; margin: 10px 0; }
+.guide-copy li { margin-bottom: 6px; }
+img.preview-source { position: absolute; width: 1px; height: 1px; opacity: 0; }
+@media (max-width: 767px) {
+  .guide-dialog { padding: 18px; }
+  .guide-dialog h2 { font-size: 1.05rem; }
+  .guide-player { margin-bottom: 46px; }
+  .guide-player .button { bottom: -34px; }
+  .guide-cover { height: 155px; }
+}

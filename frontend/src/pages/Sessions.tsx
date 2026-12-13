@@ -1,3 +1,4 @@
+import { ExerciseGuide } from '../ExerciseGuide';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Check, Plus, Save, Trash2, Trophy, Dumbbell } from 'lucide-react';
@@ -6,13 +7,15 @@ import { useOwner } from './Clients';
 import { DateFields, Empty, Notice, Pager, Status, useUnsavedChanges } from '../components';
 import { date, number, equipment, type ExerciseOption, type Page, type Session, type SessionSummary } from '../types';
 export function NewSession() {
-  const catalog = useResource<ExerciseOption[]>('/exercises/options'); const [exerciseId,setExerciseId] = useState(''); const [busy,setBusy] = useState(false); const [error,setError] = useState(''); const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const catalog = useResource<ExerciseOption[]>('/exercises/options'); const [exerciseId,setExerciseId] = useState(params.get('exerciseId') ?? ''); const [busy,setBusy] = useState(false); const [error,setError] = useState(''); const navigate = useNavigate();
+  const selected = catalog.data?.find(x=>x.id===exerciseId);
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try { const session = await api<Session>('/sessions',json('POST',{exerciseId})); navigate(`/sessions/${session.id}`,{replace: true}); }
     catch (error) { setError((error as Error).message); } finally { setBusy(false); }
   }
-  return <><div className="page-heading"><div><span className="eyebrow">MAI APROAPE DE URMĂTORUL PR</span><h1>Înregistrează performanță<span className="text-purple">.</span></h1><p className="muted">Alege un exercițiu, salvează seriile și finalizează sesiunea.</p></div></div><section className="panel narrow"><span className="feature-icon"><Dumbbell/></span><h2>Cu ce te antrenezi astăzi?</h2><p className="muted">O sesiune rapidă urmărește un singur exercițiu. Recordul se calculează după finalizare.</p><Status {...catalog}/>{catalog.data && <form className="form-stack" onSubmit={submit}><label>Exercițiu<select required value={exerciseId} onChange={e => setExerciseId(e.target.value)}><option value="">Selectează un exercițiu</option>{catalog.data.map(e => <option key={e.id} value={e.id}>{e.name} · {equipment[e.type]}</option>)}</select></label><Notice error={error}/><button className="button primary" disabled={busy || !exerciseId}>{busy ? 'Se creează…' : 'Începe sesiunea'}</button><Link className="text-link" to="/records">Înapoi la recorduri</Link></form>}</section></>;
+  return <><div className="page-heading"><div><span className="eyebrow">MAI APROAPE DE URMĂTORUL PR</span><h1>Înregistrează performanță<span className="text-purple">.</span></h1><p className="muted">Alege un exercițiu, salvează seriile și finalizează sesiunea.</p></div></div><section className="panel narrow"><span className="feature-icon"><Dumbbell/></span><h2>Cu ce te antrenezi astăzi?</h2><p className="muted">O sesiune rapidă urmărește un singur exercițiu. Recordul se calculează după finalizare.</p><Status {...catalog}/>{catalog.data && <form className="form-stack" onSubmit={submit}><label>Exercițiu<select required value={exerciseId} onChange={e => setExerciseId(e.target.value)}><option value="">Selectează un exercițiu</option>{catalog.data.map(e => <option key={e.id} value={e.id}>{e.name} · {equipment[e.type]}</option>)}</select></label>{selected && <ExerciseGuide movement={selected} card/>}<Notice error={error}/><button className="button primary" disabled={busy || !selected}>{busy ? 'Se creează…' : 'Începe sesiunea'}</button><Link className="text-link" to="/records">Înapoi la recorduri</Link></form>}</section></>;
 }
 
 type Draft = { exercise:string; setNumber:number; weightKg:string; reps:string };
@@ -95,7 +98,7 @@ function Workout({initial}:{initial:Session}) {
         const local = rows.filter(r=>r.exercise===x.id);
         const next = Array.from({length:100},(_,i)=>i+1).find(n=>!local.some(r=>r.setNumber===n));
         return <section className="panel session-panel" key={x.id}>
-          <div className="section-heading"><h2>{index+1}. {x.name}</h2>
+          <div className="section-heading"><div><h2>{index+1}. {x.name}</h2><ExerciseGuide movement={x}/></div>
             {x.targetSets && <span className="pill purple">Țintă · {x.targetSets} × {x.targetReps}</span>}</div>
           {readOnly ? <>
             {x.sets.map(s=><div key={s.id} className="target-line"><span>Seria {s.setNumber}</span><strong>{number(s.weightKg)} kg × {s.reps}</strong></div>)}
