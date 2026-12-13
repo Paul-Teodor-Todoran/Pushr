@@ -29,7 +29,7 @@ erDiagram
 | `users` | `id`, email unic normalizat lowercase, hash parolă, `display_name` 1–80 caractere, `timezone` implicit UTC, `created_at`. API-ul verifică fusul orar IANA. |
 | `auth_sessions` | `id`, `user_id`, `expires_at`, `revoked_at` opțional, `csrf_token_hash`. Nu conține JWT-ul brut. |
 | `muscle_groups` | UUID și nume unic. Șapte grupe inițiale. |
-| `exercises` | UUID, grupă principală FK, `user_id` nul pentru catalogul standard și obligatoriu pentru exercițiile personale, nume unic în catalog sau per titular, `type` din `barbell`, `dumbbell`, `machine`, `cable`, `bodyweight`. 34 de exerciții în seed, fără imagini. |
+| `exercises` | UUID, grupă principală FK, `user_id` nul pentru catalogul standard și obligatoriu pentru exercițiile personale, nume unic în catalog sau per titular, `type` din `barbell`, `dumbbell`, `machine`, `cable`, `bodyweight`, `other`. Cele 34 de exerciții standard au ghiduri în interfață. |
 | `workout_sessions` | UUID, proprietar FK, `name_snapshot`, status `in_progress`/`completed`, început și final opțional. CHECK impune prezența finalului exact pentru status completed. |
 | `session_exercises` | UUID, sesiune FK, exercițiu FK, `exercise_name_snapshot`, poziție pozitivă unică în sesiune. O sesiune rapidă are un singur exercițiu, la poziția 1. |
 | `performed_sets` | UUID, exercițiu din sesiune FK, număr 1–100 unic în exercițiul sesiunii, greutate 0–9999,99 kg, repetări întregi 1–1000. PUT face upsert după exercițiu–număr. |
@@ -37,13 +37,13 @@ erDiagram
 | `pr_events` | UUID, sesiune/exercițiu FK cu pereche UNIQUE, seria-sursă FK unică, greutatea veche opțională, greutatea nouă, moment. Reprezintă evenimentul istoric chiar dacă recordul curent este depășit. |
 | `schema_migrations` | Nume fișier SQL unic, momentul aplicării. Administrat de runner. |
 
-FK-urile împiedică referințele inexistente. Exercițiile folosite nu se șterg prin API. Numele sesiunii/exercițiului sunt copii istorice. Migrația 002 adaugă programele și calendarul fără a reinterpreta sesiunile rapide existente. Nu se include încă descriere de exercițiu, deoarece catalogul solicitat este textual și compact.
+FK-urile împiedică referințele inexistente. Exercițiile folosite nu se șterg prin API. Numele sesiunii/exercițiului sunt copii istorice. Migrația 002 adaugă programele și calendarul fără a reinterpreta sesiunile rapide existente. Descrierile în română și legăturile cu fotografiile locale sunt în `frontend/src/guides.ts`.
 
 Indexuri explicite: sesiuni pe `(user_id, completed_at DESC)`, sesiuni de autentificare pe utilizator, exerciții pe grupă și `session_exercises(exercise_id,session_id)`. Cheile unice creează și indexurile necesare pentru upsert-uri.
 
 ## Persistență, PR și integritate
 
-Migrațiile se aplică cu `npm run db:migrate`; seed-ul cu `npm run db:seed`. Ambele sunt repetabile. Docker păstrează datele în volumul `pushr_data`; `db:local` le păstrează în `.local-postgres/` ignorat de Git. Testele au propriul cluster temporar și nu citesc baza aplicației. Nu există mecanism de backup implementat.
+Migrațiile se aplică cu `npm run db:migrate`; seed-ul cu `npm run db:seed`. Ambele sunt repetabile. Docker păstrează datele în volumul `pushr_data`; `db:local` le păstrează în `.local-postgres/` ignorat de Git. Testele au propriul cluster temporar și nu citesc baza aplicației. Profilul Compose `backup` scrie în `pushr_backups`. [Comenzile de verificare](../README.md#backup-opțional-pentru-baza-din-docker-compose) folosesc o bază separată.
 
 Toate valorile greutate/volum sunt calculate și agregate în SQL, apoi transmise ca șiruri zecimale exacte (`"65.00"`, `"1195.00"`). Browserul le convertește doar pentru afișare/grafic.
 
@@ -66,11 +66,14 @@ Listele paginate: `{ items, page, pageSize, total }`, `page` implicit 1, `pageSi
 | GET `/auth/csrf` | — | 200 `{csrfToken}` |
 | GET `/me` | — | 200 `{id,email,displayName,timezone,isTrainer}` |
 | PATCH `/me` | `displayName`, `timezone` | 200 profil actualizat |
+| PUT `/me/trainer` | `{}`, CSRF | 200 profil cu `isTrainer=true`, inclusiv la repetare |
+| GET `/exercise-db` | `name?`, `bodyParts?`, `equipments?`, `after?` | `{items,total,next}`, maximum 12 rezultate solicitate |
+| GET `/exercise-db/:ref` | ID extern | Exercițiu cu instrucțiuni, GIF, grupe și echipament. Erorile 404, 429 și 503 sunt raportate separat. |
 | GET `/muscle-groups` | — | 200 `[{id,name}]` |
-| POST `/exercises` | `name`, `muscleGroupId`, `type` | 201 exercițiu personal, 409 la duplicat |
+| POST `/exercises` | `name`, `muscleGroupId`, `type`, `exerciseDbId?` | 201 exercițiu personal, 409 la duplicat |
 | GET `/exercises/options` | — | Lista de opțiuni proprii și standard cu ID, nume și tip |
 | GET `/achievements` | — | Lista realizărilor cu `code` și `earnedAt` |
-| GET `/exercises` | `standardOnly=true` opțional, `search?`, `muscleGroupId?`, `type?`, `page?`, `pageSize?` | Listă paginată `{id,name,type,muscleGroupId,muscleGroup,personal}` |
+| GET `/exercises` | `standardOnly=true` sau `assignable=true` opțional, `search?`, `muscleGroupId?`, `type?`, `page?`, `pageSize?` | Listă paginată `{id,name,type,muscleGroupId,muscleGroup,personal,exerciseDbId}` |
 | POST `/sessions` | `exerciseId` | 201 detaliu sesiune rapidă |
 | GET `/sessions` | `status?`, `page?`, `pageSize?` | Listă descrescătoare după finalizare sau, pentru sesiunile în curs, după început |
 | GET `/sessions/:id` | UUID | Detaliu cu exerciții, serii, volum, `newRecords` |
@@ -203,6 +206,8 @@ Se păstrează prefixul `/api/v1`, autentificarea, protecția CSRF și convenți
 
 ### Exerciții personale și consecvență
 
-Migrația 003 separă exercițiile personale de catalogul standard. Titularul poate selecta exercițiile proprii în programe și sesiuni rapide. Atribuirea către alt cont se limitează la exerciții standard, inclusiv la copierea unui șablon. Numele dintr-un antrenament rămân vizibile la consultarea acestuia de către antrenorul asociat.
+Migrația 003 separă exercițiile personale de catalogul standard. Titularul poate selecta exercițiile proprii în programe și sesiuni rapide. Exercițiile personale introduse manual rămân private. Numele dintr-un antrenament rămân vizibile la consultarea acestuia de către antrenorul asociat.
 
 Tabelul `achievements` are cheia primară `(user_id, code)` și data `earned_at`. Finalizarea verifică pragul `three_days` sub blocare tranzacțională per utilizator. Se numără datele locale distincte de finalizare în fusul profilului. După trei zile, realizarea rămâne salvată. Conturile eligibile la migrare o primesc la data migrării.
+
+Migrația 004 adaugă `exercises.exercise_db_id` și `association_id`. La atribuirea unui program sau a unui șablon, serverul creează o copie a exercițiului legat de ExerciseDB în contul clientului, în aceeași tranzacție. O asociere reutilizează propria copie. Dacă numele este deja folosit, se adaugă un sufix. Cheia externă compusă impune corespondența dintre asociere și titular. Încetarea accesului lasă copia și istoricul la client. GIF-urile și instrucțiunile externe se citesc în timp real.

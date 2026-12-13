@@ -30,13 +30,14 @@ flowchart LR
 
 | Componentă | Fișiere / responsabilitate |
 | --- | --- |
-| Interfață | `frontend/src/pages/`: formulare, pagini, filtre, sesiuni, profil și stări de încărcare/eroare/listă goală. Catalogul afișează exclusiv text, fără imagini. |
+| Interfață | `frontend/src/pages/`: formulare, pagini, filtre, sesiuni, profil și stări de încărcare/eroare/listă goală. Componenta `ExerciseGuide` afișează descrierea și fotografiile locale, iar GIF-ul și instrucțiunile sunt încărcate la cerere. |
 | Navigare și layout | `main.tsx`: pagini private, revenire după login, sidebar desktop și navigare inferioară mobilă. Paginile Recorduri și Progres sunt încărcate separat pentru a amâna încărcarea Recharts. |
 | Client API | `api.ts`: fetch same-origin, erori structurate, token CSRF numai în memorie, invalidarea contului la expirarea sesiunii. Nu persistă rezultate sau JWT în browser. |
 | Autentificare UI | `auth.tsx`: restabilește profilul și CSRF după reîncărcare; eroarea de rețea are reîncercare distinctă de utilizator neautentificat. |
 | Strat HTTP | `backend/src/app.ts`, `http.ts`: parsare JSON, Helmet, Origin, garduri de autentificare/CSRF, request ID, coduri HTTP și erori fără stack trace. |
 | Conturi | `modules/auth.ts`: register/login/logout, profil, sesiuni, hash adaptiv și limitare autentificare. |
-| Catalog | `modules/catalog.ts`: filtre cumulative, căutare literală fără wildcard-uri și paginare. |
+| Catalog | `modules/catalog.ts` oferă filtre cumulative, căutare literală și paginare. |
+| ExerciseDB | `modules/exercise-db.ts` validează filtrele și rezultatele, apelează numai `oss.exercisedb.dev` și limitează așteptarea la 7 secunde. Browserul încarcă GIF-uri de pe `static.exercisedb.dev`. Indisponibilitatea serviciului extern afectează doar catalogul extern și demonstrațiile. |
 | Sesiuni | `modules/sessions.ts`: sesiuni rapide și planificate, salvare/reluare/ștergere serii, snapshot nume, finalizare și evenimente PR. |
 | Planificare | `modules/programs.ts` și `modules/calendar.ts` gestionează programe, șabloane, ținte și programări. |
 | Asocieri | `modules/associations.ts` verifică participanții și stabilește titularul în tranzacția cererii. |
@@ -73,7 +74,7 @@ Migrațiile sunt comenzi explicite, nu rulează implicit la pornirea API-ului. R
 
 ## Limite
 
-Nu există editare după finalizare, funcționare offline, recuperare parolă, verificare email sau backup automat. Testele de integrare probează tranzacții și izolare; nu certifică performanța sau compatibilitatea vizuală în toate browserele.
+Nu există editare după finalizare, funcționare offline, recuperare parolă, sau verificare email. Profilul opțional `backup` din Compose creează arhive PostgreSQL zilnice și permite o restaurare de probă. Testele de integrare probează tranzacții și izolare; nu certifică performanța sau compatibilitatea vizuală în toate browserele.
 
 ## Planificare și calendar
 
@@ -115,7 +116,7 @@ Calendarul E-13 este disponibil fiecărui cont. Modulul de calendar combină pro
 
 ### După MVP — autorizarea antrenorului (UC-06–07)
 
-Autentificarea identifică persoana care face cererea. Pentru rutele personale, aceeași persoană este titularul datelor. Pentru rutele `/clients/:clientId/...`, serverul verifică rolul de antrenor, asocierea activă cu titularul selectat, resursa și operația cerută (RB-10–11). Un utilizator devine client în cadrul unei asocieri, fără un cont separat.
+Autentificarea identifică persoana care face cererea. `PUT /me/trainer` activează rolul exclusiv pentru titular și poate fi repetat. Pentru rutele personale, aceeași persoană este titularul datelor. Pentru rutele `/clients/:clientId/...`, serverul verifică rolul de antrenor, asocierea activă cu titularul selectat, resursa și operația cerută (RB-10–11). Un utilizator devine client în cadrul unei asocieri, fără un cont separat.
 
 | Operație | Titular | Antrenor asociat |
 | --- | --- | --- |

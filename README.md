@@ -117,25 +117,37 @@ Fiecare exercițiu dintr-o sesiune acceptă maximum 100 de serii, cu greutăți 
 
 Din **Programe → Program nou**, adaugă zile și selectează exercițiile din bibliotecă. După salvare poți porni o zi direct sau o poți adăuga în **Calendar**. Ziua săptămânii este orientativă. O programare poate fi mutată sau anulată până la pornire. Sesiunile fără programare apar la data începerii, iar progresul se calculează la data finalizării.
 
-În **Exerciții → Exercițiu nou** poți adăuga o mișcare în biblioteca personală. Antrenorii folosesc exerciții standard pentru programele și șabloanele pe care le atribuie. Antrenorul asociat vede exercițiile incluse în antrenamentele clientului.
+### Antrenor și invitații
 
-### Activarea rolului de antrenor
+1. În **Profil → Antrenori și clienți** apasă **Devino antrenor**. Poți continua să folosești calendarul și programele tale. Rolul este permanent în această versiune.
+2. În **Clienți → Invită client** introdu adresa de email a unui alt cont Pushr și apasă **Trimite invitația**.
+3. Destinatarul vede invitația în aplicație, în **Profil → Antrenori**, unde alege **Acceptă** sau **Refuză**. Nu se trimite email.
+4. După acceptare, antrenorul poate deschide calendarul și istoricul clientului, poate crea un program sau copia un șablon și programa o zi. Doar clientul înregistrează seriile și finalizează sesiunea. Oricare dintre cei doi poate încheia asocierea. Datele rămân la client.
 
-După migrare, administratorul bazei poate activa rolul pentru un cont existent. Înlocuiește adresa din exemplu cu cea a contului dorit și execută în PostgreSQL.
+### Biblioteca și ghidurile de execuție
 
-```sql
-INSERT INTO trainers(user_id)
-SELECT id FROM users WHERE email = 'antrenor@example.com'
-ON CONFLICT DO NOTHING;
+- **Exerciții → Biblioteca mea** conține 34 de exerciții cu descrieri în română și câte două [fotografii locale](frontend/public/exercises/README.md). În **Poze și GIF** poți porni sau opri demonstrația. Când GIF-ul arată o variantă apropiată, descrierea explică diferența.
+- **Exerciții → ExerciseDB** caută după numele în engleză și filtrează după zonă și echipament. Deschide ghidul pentru instrucțiuni în engleză, mușchi și GIF. **Adaugă în Pushr** salvează referința sub un nume ales de tine. Poți porni o sesiune rapidă sau selecta exercițiul direct în editorul de programe.
+- Ghidurile se pot deschide și din calendar, sesiuni, istoric, progres și recorduri. Programele pentru clienți acceptă exercițiile standard și pe cele legate de ExerciseDB. **Exercițiu nou** creează un exercițiu personal fără demonstrație automată.
+- Integrarea folosește [ExerciseDB V1](https://docs.ascendapi.com/products/edb-v1/overview) prin [serviciul gratuit](https://oss.exercisedb.dev/docs), fără cheie, pentru uz educațional. API-ul primește căutările și filtrele, iar browserul încarcă GIF-urile de la `static.exercisedb.dev`. Conform [politicii de cache](https://docs.ascendapi.com/guides/caching), persistăm doar identificatorul extern alături de datele proprii. Dacă serviciul limitează cererile sau este indisponibil, biblioteca locală, fotografiile și antrenamentele rămân accesibile.
+
+### Backup opțional pentru baza din Docker Compose
+
+```powershell
+docker compose --profile backup up -d db backup
+docker compose --profile backup run --rm backup verify
 ```
 
-După reîncărcare, antrenorul poate invita un cont din **Clienți**. Invitația apare în **Profil → Antrenori**. După acceptare, antrenorul alege clientul și data, creează un program sau copiază un șablon, apoi programează ziua aleasă. Doar clientul își poate salva seriile și finaliza antrenamentul. Oricare dintre participanți poate încheia asocierea. Datele rămân la client.
+Serviciul creează o arhivă la pornire și apoi la fiecare 24 de ore în volumul `pushr_backups`. Rulează verificarea după terminarea primei copii. Comanda `verify` restaurează ultima arhivă într-o bază temporară separată, verifică tabelele de migrații și sesiuni și elimină baza de probă. Pentru o copie imediată folosește `docker compose --profile backup run --rm backup once`.
+
+Acest profil acoperă serviciul `db` din Compose. Pentru găzduire, configurează o parolă proprie, monitorizarea spațiului, retenția și copierea arhivelor pe un dispozitiv separat. Ștergerea volumelor Compose elimină și arhivele locale.
 
 ## Testare și build
 
 ```powershell
 npm run typecheck
 npm test
+npm run test:load
 npm run build
 ```
 
@@ -157,7 +169,7 @@ Pentru găzduire, configurează `NODE_ENV=production`, un secret JWT propriu, co
 
 Sunt implementate fluxurile [UC-01–07](docs/use-cases.md). Pentru o instalare existentă, rulează `npm run db:migrate` înainte de a porni noua versiune. Migrațiile păstrează sesiunile rapide și recordurile existente.
 
-[Verificările](docs/testing.md) acoperă API-ul și o parte dintre fluxurile în Chrome. Găzduirea, backup-ul automat, măsurătorile de performanță și verificarea în toate browserele rămân în etapa de stabilizare.
+[Verificările](docs/testing.md) acoperă API-ul, performanța locală și fluxuri în Chrome, Edge și Firefox pentru Playwright. Rămân de verificat găzduirea HTTPS și restaurarea în Docker.
 
 ## Documentație
 

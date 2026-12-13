@@ -69,4 +69,6 @@ După MVP, UC-05 verifică același calendar pentru un utilizator fără antreno
 
 Etapele I1–I5 acoperă conturile, catalogul, programele, sesiunile rapide sau cu mai multe exerciții, istoricul și progresul pe perioade. Sunt disponibile și calendarul, invitațiile și planificarea pentru clienți, șabloanele, comparația perioadelor, exercițiile personale și realizarea pentru trei zile de activitate.
 
-Pentru I6, [testarea](testing.md) consemnează verificările API și în Chrome. Rămân de verificat accesibilitatea completă, celelalte browsere, performanța, găzduirea și restaurarea din backup. [README](../README.md) descrie actualizarea bazei și activarea rolului de antrenor.
+Rolul de antrenor se activează din Profil. Biblioteca și planurile integrează ExerciseDB, iar ghidurile standard includ fotografii și descrieri în română.
+
+Pentru I6, [testarea](testing.md) consemnează verificările API, măsurătorile locale și probele în Chrome, Edge și Firefox pentru Playwright. [README](../README.md) descrie actualizarea bazei, invitațiile și backup-ul opțional. Rămân de verificat accesibilitatea completă, versiunile stabile la livrare, găzduirea HTTPS și restaurarea efectivă din backup.

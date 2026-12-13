@@ -13,5 +13,23 @@ services:
       test: ["CMD-SHELL", "pg_isready -U pushr -d pushr"]
       interval: 3s
       retries: 10
+  backup:
+    image: postgres:17-alpine
+    profiles: ["backup"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: pushr
+      PGDATABASE: pushr
+      PGPASSWORD: ${POSTGRES_PASSWORD:-pushr_local}
+    volumes:
+      - pushr_backups:/backups
+      - ./backend/scripts/backup.sh:/backup.sh:ro
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    command: ["daily"]
 volumes:
+  pushr_backups:
   pushr_data:

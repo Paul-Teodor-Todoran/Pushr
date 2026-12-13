@@ -87,7 +87,7 @@ Scenariile descriu comportamentul propus și pot fi folosite ca teste de accepta
 
 ## UC-06 — Asocierea unui client cu un antrenor
 
-**Scop:** acordarea și retragerea accesului la antrenamente după MVP. **Cerințe:** CF-01–03, CF-17–19, CNF-01, RB-10–11. **Precondiții:** un antrenor și doi utilizatori, Alex și Maria, au conturi distincte. **Declanșator:** antrenorul selectează „Invită client” din „Clienți”.
+**Scop:** acordarea și retragerea accesului la antrenamente după MVP. **Cerințe:** CF-01–03, CF-17–19, CNF-01, RB-10–11. **Precondiții:** un antrenor și doi utilizatori, Alex și Maria, au conturi distincte. Antrenorul a activat rolul din „Profil → Devino antrenor”. **Declanșator:** antrenorul selectează „Invită client” din „Clienți”.
 
 1. Antrenorul introduce adresa de email a lui Alex și trimite invitația. Repetă operația pentru Maria.
 2. Alex deschide „Profil”, verifică numele antrenorului și acceptă invitația. Maria o refuză.

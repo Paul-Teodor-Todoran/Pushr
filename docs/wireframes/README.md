@@ -70,7 +70,7 @@ După succes, utilizatorul vede confirmarea și revine la autentificare cu email
 
 Sub navigarea comună apar titlul „Profilul meu”, Email (doar citire în MVP), Nume afișat, selector Fus orar și unitatea „kg” (fixă în MVP). La final: „Salvează modificările” și „Deconectare”. Salvarea păstrează pagina și afișează confirmarea; deconectarea revocă sesiunea și deschide `/login`.
 
-După MVP, secțiunea „Antrenori” afișează invitațiile cu numele antrenorului și acțiunile „Acceptă” și „Refuză”. Înainte de acceptare sunt explicate drepturile de consultare și planificare. Pentru o asociere activă apare „Încheie asocierea”, cu confirmare.
+Legătura „Antrenori și clienți” duce la „Devino antrenor”. După activare, „Invită client” deschide E-14. Secțiunea „Antrenori” afișează invitațiile cu numele antrenorului și acțiunile „Acceptă” și „Refuză”. Înainte de acceptare sunt explicate drepturile de consultare și planificare. Pentru o asociere activă apare „Încheie asocierea”, cu confirmare.
 
 ### Verificare vizuală propusă
 
@@ -80,6 +80,8 @@ La 360 px câmpurile și butoanele rămân vizibile fără scroll orizontal. Ord
 ## Planificare și antrenament
 
 ### E-04 — Biblioteca (`/exercises`)
+
+„Biblioteca mea” și „ExerciseDB” sunt disponibile în pagină și în selectorul de exerciții. „Poze și GIF” deschide descrierea și fotografiile. Animația se pornește la cerere și poate fi oprită. Pentru un rezultat extern, „Adaugă în Pushr” cere un nume local, grupa și echipamentul.
 
 Sub titlul „Exerciții” apar căutarea după nume și selectoarele Grupă musculară și Tip. Urmează lista cu numele, grupa principală și tipul fiecărui exercițiu. Pe desktop filtrele sunt pe același rând; pe mobil se așază vertical. Lista include paginare și stări pentru încărcare, eroare și lipsa rezultatelor.
 

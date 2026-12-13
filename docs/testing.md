@@ -28,7 +28,7 @@ Conturile de test au emailuri UUID `test-…@example.com`, numele „Alex” și
 
 | Scenariu | Date / verificări | Rezultat |
 | --- | --- | --- |
-| Migrare și seed repetabile | Două aplicări, trei rânduri în `schema_migrations`, exact 34 de exerciții | Trecut |
+| Migrare și seed repetabile | Două aplicări, patru rânduri în `schema_migrations`, exact 34 de exerciții, corespondența cu ghidurile și 68 de fișiere JPEG | Trecut |
 | Conturi și profil | Register invalid 422, email duplicat normalizat 409, parolă greșită 401, cookie HttpOnly/SameSite, recuperare CSRF, profil/fus orar salvat și regăsit la login, logout revocă accesul, hash fără parolă brută | Trecut |
 | Catalog | `Piept` + `barbell` + `bench` → Bench Press; căutare fără rezultat; pagină/tip invalide respinse | Trecut |
 | Flux PR și istoric | Sesiune anterioară 60×8; apoi 60×8, 65×6, 65×5: trei serii recitite, volum 1195.00, PR 65.00 susținut de prima serie de 65 kg; repetarea finalizării identică; 65×4 nu produce PR; completed nu permite modificare/ștergere; agregări numai din finalizate | Trecut |
@@ -41,17 +41,19 @@ Conturile de test au emailuri UUID `test-…@example.com`, numele „Alex” și
 | Programe și sesiuni | Izolare, ordine, editare atomică, două porniri simultane, copie a țintelor, volum 680 și două PR-uri | Trecut |
 | Istoric și progres | Interval local, maxim 65 kg, volum 870, două sesiuni, săptămână de luni, date invalide | Trecut |
 | Calendar | Mutare, anulare, protejarea zilelor programate, pornire concurentă, arhivare | Trecut |
-| Clienți | Acceptare și refuz, șabloane, izolare între clienți, citire fără scriere, miezul nopții în fusul clientului, încetare | Trecut |
+| Clienți | Activare repetabilă din profil, CSRF, acceptare și refuz, șabloane, izolare între clienți, citire fără scriere, miezul nopții în fusul clientului, încetare | Trecut |
 | Exerciții personale | Izolarea bibliotecii, a sesiunilor și a șabloanelor între conturi | Trecut |
 | Consecvență | Trei date distincte, o singură realizare și numărare unică a unei sesiuni cu exercițiu repetat | Trecut |
+| ExerciseDB | Filtre, cursor, validarea URL-ului GIF, erori externe simulate și autentificare | Trecut |
+| Ghid atribuit | Copii independente de biblioteca personală, calendar, sesiune și PR după încetarea asocierii | Trecut |
 
-Suita a încheiat cu **16 teste trecute, 0 eșuate**. Testul de rollback produce intenționat un log `request_failed`; acesta nu reprezintă un eșec al suitei și nu expune mesajul SQL în răspuns.
+Suita a încheiat cu **18 teste trecute, 0 eșuate**. Testul de rollback produce intenționat un log `request_failed`; acesta nu reprezintă un eșec al suitei și nu expune mesajul SQL în răspuns.
 
 Verificarea TypeScript și build-ul trec pentru ambele proiecte. Nu este configurat un linter separat.
 
 ## Verificări în browser
 
-O probă locală în Chrome headless, separată de `npm test`, a folosit build-ul servit de Express și o bază temporară. Au fost verificate crearea unui exercițiu personal, selecția din catalog, programul cu două exerciții, programarea și pornirea din calendar, salvarea manuală și automată, rezumatul de 680 kg × repetări, progresul și comparația cu un interval gol. În două contexte de browser s-au verificat invitația, acceptarea și accesul antrenorului la calendar, detalii și istoric fără câmpuri de editare a seriilor.
+O probă locală în Chrome, Edge și Firefox 162 pentru Playwright, în mod headless, separată de `npm test`, a folosit build-ul servit de Express și o bază temporară. Au fost verificate activarea rolului din Profil, fotografiile și redarea GIF-ului pentru Bench Press, adăugarea unei mișcări din ExerciseDB și deschiderea acesteia în sesiunea rapidă. Au fost verificate și crearea unui exercițiu personal, selecția din catalog, programul cu două exerciții, programarea și pornirea din calendar, salvarea manuală și automată, rezumatul de 680 kg × repetări, progresul și comparația cu un interval gol. În două contexte de browser s-au verificat invitația, acceptarea și accesul antrenorului la calendar, detalii și istoric fără câmpuri de editare a seriilor.
 
 La 360, 768 și 1440 px au fost verificate dimensiunile paginii și ale panourilor pe dashboard, editor, calendar, sesiune, detaliu, progres și istoric. Nu s-au observat depășiri orizontale în acest flux. Aceste verificări nu acoperă toate combinațiile de date, navigarea completă cu tastatura sau cititoarele de ecran.
 
@@ -60,19 +62,30 @@ La 360, 768 și 1440 px au fost verificate dimensiunile paginii și ale panouril
 Urmează fluxul de probă din [README](../README.md), apoi:
 
 1. La 360, 768 și 1440 px verifică login/register, dashboard, filtre, recorduri, formularul de serii și profilul: fără scroll orizontal; navigare inferioară pe mobil și sidebar pe desktop.
-2. Confirmă că biblioteca nu conține imagini de exerciții. Filtrele și căutarea trebuie să se combine și să reseteze pagina.
+2. Deschide un ghid standard, verifică ambele fotografii și pornește și oprește GIF-ul. Filtrele și căutarea trebuie să se combine și să reseteze pagina.
 3. Navighează cu Tab/Shift+Tab/Enter. Etichetele, focusul, afișarea parolei și mesajele de eroare trebuie să fie accesibile. Verifică și cu un cititor de ecran.
 4. Introdu parole diferite în formularul de înregistrare; nu trebuie trimis contul. După înregistrare, login-ul trebuie să păstreze emailul și să arate confirmarea.
 5. Salvează o serie și reîncarcă pagina; apoi închide/redeschide aplicația cu aceeași bază. Datele salvate trebuie să rămână. Părăsește un formular modificat și verifică avertizarea.
 6. Întrerupe rețeaua în timpul salvării: valorile introduse trebuie păstrate, eroarea afișată și reîncercarea posibilă. Un eșec de citire nu trebuie afișat drept listă goală.
 7. Finalizează sesiunea: formularul devine doar pentru consultare, iar PR-ul/graficul/tabelul reflectă datele. Reîncarcă și verifică logout/login și cont nou fără performanțe fictive.
 
+## Performanță locală (CNF-08)
+
+`npm run test:load` pornește o instanță PostgreSQL temporară pe portul `15442` (configurabil prin `LOAD_PG_PORT`). Sunt create 20 de conturi cu câte 500 de sesiuni, fiecare cu un exercițiu și o serie. Cinci runde a câte 20 de cereri simultane măsoară fiecare operație prin Supertest. Autentificarea, pregătirea datelor și serviciul extern sunt în afara măsurătorilor. Comanda eșuează dacă p95 atinge sau depășește pragul.
+
+| Operație | p95 local (100 de cereri) | Prag |
+| --- | ---: | ---: |
+| Istoric | 73,2 ms | 500 ms |
+| Sumar | 26,6 ms | 500 ms |
+| Progres pe exercițiu | 28,5 ms | 500 ms |
+| Finalizare | 23,7 ms | 1.000 ms |
+
 ## Probleme întâlnite și limite
 
 - Sandbox-ul inițial a blocat procesele copil (`EPERM`); testele și build-ul au rulat cu permisiunea necesară.
 - Windows a refuzat portul inițial 55439 cu `Permission denied`; portul de test a fost mutat la 15439 și suitele au trecut.
 - Motorul Docker Desktop nu rula; aplicația și testele au folosit PostgreSQL local real. Fișierul Compose este furnizat, dar pornirea prin Docker nu a fost probată în acest mediu.
-- Nu există probe de încărcare p95, backup/restaurare, HTTPS public sau matrice completă Chrome/Firefox/Edge. Țintele CNF-08–10 nu sunt certificate.
+- `docker compose --profile backup config -q` și verificarea sintaxei scriptului au trecut. Rămân de probat restaurarea efectivă și HTTPS public. Proba Firefox a folosit distribuția Playwright. Matricea completă de acceptanță pe versiunile stabile rămâne de parcurs.
 - Limita este de 100 de serii pe exercițiu într-o sesiune. Nu există editare după finalizare, recuperare parolă sau funcționare offline.
 - Unele detalii de validare Zod rămân în engleză. Rate limiting-ul este per proces, fără store distribuit. Migrarea datelor între versiunile majore PostgreSQL nu este automatizată.
 

@@ -11,7 +11,7 @@ Se folosește MoSCoW: **Must** este obligatoriu pentru MVP, **Should** este o ex
 | CF-01 | Must | Înregistrare cu nume, email și parolă. | Un email valid, unic și o parolă de minimum 12 caractere creează un cont; emailul duplicat este respins fără cont suplimentar. |
 | CF-02 | Must | Autentificare și deconectare. | Datele corecte permit accesul; datele greșite produc un mesaj generic; după deconectare, sesiunea nu mai permite cereri protejate. |
 | CF-03 | Must | Vizualizarea și actualizarea profilului. | Utilizatorul schimbă numele afișat și fusul orar, iar valorile persistă după reautentificare. |
-| CF-04 | Must | Bibliotecă de exerciții. | Lista poate fi filtrată cumulativ după grupa musculară și tip; lipsa rezultatelor are mesaj dedicat. |
+| CF-04 | Must | Bibliotecă de exerciții. | Lista poate fi filtrată cumulativ după grupa musculară și tip; lipsa rezultatelor are mesaj dedicat. Fiecare exercițiu standard are descriere, fotografii și acces la un GIF. Exercițiile ExerciseDB pot fi căutate și selectate în programe și sesiuni. |
 | CF-05 | Must | Crearea și modificarea programelor. | Un program salvat cu nume și zile de antrenament poate fi redeschis și modificat de proprietar. |
 | CF-06 | Must | Configurarea exercițiilor planificate. | Pentru fiecare zi se pot selecta și ordona exerciții, cu număr întreg pozitiv de serii și repetări. |
 | CF-07 | Must | Pornirea unei sesiuni dintr-o zi de program. | Sesiunea primește o copie a configurației zilei; modificarea ulterioară a programului nu schimbă sesiunea. |
@@ -24,7 +24,7 @@ Se folosește MoSCoW: **Must** este obligatoriu pentru MVP, **Should** este o ex
 | CF-14 | Should | Compararea a două perioade. | Aceiași indicatori sunt calculați pentru intervalele selectate, cu tratarea perioadei fără date. |
 | CF-15 | Could | Exerciții personalizate. | Un exercițiu creat este accesibil doar proprietarului și poate fi selectat în programele sale. |
 | CF-16 | Could | Realizări pentru consecvență. | Un prag documentat de sesiuni finalizate acordă o realizare o singură dată. |
-| CF-17 | Should | Rol de antrenor. | Un cont de antrenor păstrează accesul la propriile programe, calendar și sesiuni și are o secțiune separată „Clienți”. Rolul singur nu acordă acces la datele altui cont. |
+| CF-17 | Should | Rol de antrenor. | Titularul activează rolul prin „Devino antrenor” în Profil. Un cont de antrenor păstrează accesul la propriile programe, calendar și sesiuni și are o secțiune separată „Clienți”. Rolul singur nu acordă acces la datele altui cont. |
 | CF-18 | Should | Asocierea conturilor de client. | Antrenorul poate invita mai mulți clienți. Fiecare poate accepta sau refuza invitația. Doar acceptarea activează asocierea, iar oricare dintre părți o poate încheia. |
 | CF-19 | Should | Consultarea antrenamentelor unui client. | Pentru clientul selectat, antrenorul poate consulta calendarul, istoricul și detaliile sesiunilor, inclusiv exercițiile, greutățile și repetările salvate. Schimbarea clientului afișează exclusiv datele persoanei selectate. |
 | CF-20 | Should | Planificarea antrenamentelor pentru un client. | Antrenorul configurează zile, exerciții și ținte conform CF-04–06, apoi programează o zi în calendarul clientului. Clientul vede planul și poate începe, relua și finaliza sesiunea conform CF-07–09. |
