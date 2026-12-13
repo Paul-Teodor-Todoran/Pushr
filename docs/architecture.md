@@ -1,4 +1,6 @@
-# Arhitectura implementată
+# Arhitectura Pushr
+
+Prima parte descrie prototipul implementat. [Arhitectura propusă](#arhitectura-propusă) descrie separat extinderea pentru MVP și funcțiile planificate după MVP.
 
 ## Scopul incrementului
 
@@ -70,3 +72,63 @@ Migrațiile sunt comenzi explicite, nu rulează implicit la pornirea API-ului. R
 ## Limite
 
 Planificarea și logger-ul cu mai multe exerciții nu sunt livrate. Statisticile sunt pentru întreaga activitate, cu maxim/volum/sesiuni pe zi pentru exercițiul selectat, grupate în fusul orar al profilului. Selectarea intervalelor și frecvența săptămânală din MVP sunt viitoare. Nu există editare după finalizare, funcționare offline, recuperare parolă, verificare email sau backup automat. Testele de integrare probează tranzacții și izolare; nu certifică performanța sau compatibilitatea vizuală în toate browserele.
+
+## Arhitectura propusă
+
+Extensiile păstrează monolitul modular, API-ul REST și baza PostgreSQL. [Modelul propus](data-model.md#modelul-propus) definește relațiile, iar [contractele API](data-model.md#contracte-api-propuse) separă operațiile personale de operațiile antrenorului pentru un client.
+
+```mermaid
+flowchart LR
+    Personal[Programe și calendar personal] --> API[API REST și autentificare]
+    Coach[Clienți și calendarul clientului] --> API
+    API --> Access[Autorizare pe operație și titular]
+    Access --> Links[Invitații și asocieri]
+    Access --> Plans[Programe și ținte]
+    Access --> Calendar[Calendar]
+    Access --> Sessions[Sesiuni și istoric]
+    Access --> Progress[Progres personal]
+    Calendar --> Plans
+    Calendar --> Sessions
+    Links & Plans & Sessions & Progress --> DB[(PostgreSQL)]
+```
+
+### MVP — planificare, înregistrare și progres
+
+| Etapă | Componente și responsabilități propuse |
+| --- | --- |
+| I3 — Planificare | Editorul E-06 folosește catalogul E-04. Modulul de programe verifică titularul, ordinea zilelor și exercițiilor și țintele pozitive. Salvează întregul program sau anulează operația (UC-02). |
+| I4 — Sesiuni și istoric | Din E-07, titularul pornește sau reia o sesiune în E-08. Modulul de sesiuni copiază ziua și exercițiile în ordinea afișată. E-10 și E-11 folosesc datele sesiunii, inclusiv după editarea programului (UC-03). |
+| I5 — PR și progres | Finalizarea calculează separat maximul fiecărui exercițiu și păstrează tranzacția comună pentru sesiune, PR-uri și evenimente. E-09 și E-12 folosesc intervale în fusul titularului și frecvențe calculate din sesiuni distincte finalizate (UC-04). |
+
+La pornirea directă dintr-o zi, serverul blochează ziua și caută o sesiune în curs a titularului pentru acea zi, fără programare. Dacă există, o returnează pentru reluare. În caz contrar, creează sesiunea și copia completă a țintelor în aceeași tranzacție. Editorul folosește aceeași blocare la modificarea zilei. Sesiunile rapide își păstrează fluxul separat.
+
+### După MVP — calendar personal (UC-05)
+
+Calendarul E-13 este disponibil fiecărui cont. Modulul de calendar combină programările cu sesiunile existente. O programare fără sesiune are starea de afișare „Planificat”. După pornire, starea provine din sesiunea legată. O sesiune rapidă apare direct în calendar, chiar dacă titularul nu a creat niciun program.
+
+1. Utilizatorul alege o zi de program și o dată. API-ul verifică apartenența zilei la programul titularului și salvează programarea, fără serii, evenimente PR sau modificări ale statisticilor.
+2. La pornire, API-ul verifică titularul, blochează programarea și citește ziua în aceeași tranzacție cu salvarea copiei. Două programări ale aceleiași zile pot avea sesiuni distincte. Două cereri pentru aceeași programare primesc aceeași sesiune.
+3. Mutarea și anularea verifică sub aceeași blocare că sesiunea nu a început. Dacă pornirea a avut loc prima, modificarea primește 409. Dacă anularea a avut loc prima, pornirea primește 404.
+4. Reluarea și finalizarea folosesc fluxul din I4–I5. Calendarul deschide rezultatul din E-11 prin ID-ul sesiunii. Finalizarea repetată nu adaugă o nouă intrare.
+
+### După MVP — autorizarea antrenorului (UC-06–07)
+
+Autentificarea identifică persoana care face cererea. Pentru rutele personale, aceeași persoană este titularul datelor. Pentru rutele `/clients/:clientId/...`, serverul verifică rolul de antrenor, asocierea activă cu titularul selectat, resursa și operația cerută (RB-10–11). Un utilizator devine client în cadrul unei asocieri, fără un cont separat.
+
+| Operație | Titular | Antrenor asociat |
+| --- | --- | --- |
+| Consultarea calendarului și a sesiunilor | Propriile antrenamente | Antrenamentele clientului selectat, inclusiv seriile salvate în curs |
+| Crearea și modificarea programelor | Programele proprii, inclusiv copiile primite | Doar planurile pe care le atribuie prin asocierea activă |
+| Programare, mutare și anulare | În calendarul propriu, înainte de pornire | Doar pentru planurile și programările atribuite de el, înainte de pornire |
+| Pornire, modificarea seriilor și finalizare | Da, în propriul cont | Fără acces de scriere în sesiunile clientului |
+| Profil, statistici și recorduri personale | Acces personal | Asocierea nu oferă acces la aceste rute personale ale clientului |
+
+Modulul de asocieri permite doar destinatarului să accepte sau să refuze invitația. Oricare dintre participanți poate încheia o asociere activă. O invitație în așteptare permite afișarea invitației în profil, fără acces la antrenamente. Serverul verifică asocierea la fiecare cerere, fără a aștepta expirarea JWT-ului.
+
+La citire, interogarea filtrează simultan după antrenor, asociere activă și titular. La scriere, tranzacția blochează mai întâi asocierea, apoi verifică resursa și autorul. Încetarea asocierii folosește aceeași blocare. O salvare ulterioară încetării primește 404. Planurile, programările și sesiunile rămân în contul clientului.
+
+### Navigarea între calendare
+
+Din E-14, antrenorul selectează un client. E-15 refolosește calendarul, editorul și istoricul cu numele și fusul clientului vizibile. Editorul poate porni de la un șablon propriu, copiat separat pentru fiecare client (CF-13, RB-12). Antrenorul vede țintele și rezultatele, fără comenzile de înregistrare.
+
+La schimbarea clientului, interfața păstrează data, golește datele afișate și ignoră răspunsurile întârziate pentru persoana anterioară. La pierderea accesului, elimină detaliile clientului și oferă revenirea la listă. „Calendarul meu” revine la rutele personale. [Scenariile de testare](testing.md#verificări-planificate) acoperă aceste treceri și verificările directe ale API-ului.

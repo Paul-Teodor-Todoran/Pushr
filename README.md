@@ -137,7 +137,7 @@ Versiunea curentă este un prototip pentru demonstrarea designului și a fluxuri
 
 După MVP este prevăzut un calendar personal pentru fiecare cont. Utilizatorii vor putea programa antrenamente pe date precise și consulta sesiunile efectuate. Un antrenor va putea asocia mai mulți clienți cu acordul lor, planifica antrenamente și consulta separat calendarul și istoricul fiecărui client. Scenariile [UC-05–07](docs/use-cases.md#uc-05--calendarul-personal) descriu aceste fluxuri.
 
-Documentele de cerințe și wireframe-urile descriu și aceste funcționalități planificate. Arhitectura și modelul de date documentează implementarea curentă.
+Documentele de cerințe și wireframe-urile descriu și aceste funcționalități planificate. Documentația tehnică separă prototipul actual de [arhitectura propusă](docs/architecture.md#arhitectura-propusă), [modelul de date propus](docs/data-model.md#modelul-propus) și [verificările planificate](docs/testing.md#verificări-planificate).
 
 ## Documentație
 

@@ -1,4 +1,6 @@
-# Testarea prototipului
+# Testarea prototipului și verificări planificate
+
+Prima parte consemnează rezultatele prototipului și limitele verificărilor efectuate. [Verificările planificate](#verificări-planificate) acoperă separat funcțiile viitoare.
 
 ## Mediu și comenzi
 
@@ -62,3 +64,47 @@ Urmează fluxul de probă din [README](../README.md), apoi:
 - Nu există probe de încărcare p95, backup/restaurare, HTTPS public sau matrice completă Chrome/Firefox/Edge. Țintele CNF-08–10 nu sunt certificate.
 - Sesiunile rapide au un exercițiu, maximum 100 de serii. Nu există planner, intervale de progres, frecvență săptămânală, editare a sesiunilor finalizate, recuperare parolă sau funcționare offline.
 - Unele detalii de validare Zod rămân în engleză. Rate limiting-ul este per proces, fără store distribuit. Migrarea datelor între versiunile majore PostgreSQL nu este automatizată.
+
+## Verificări planificate
+
+Scenariile de mai jos extind [cazurile de utilizare](use-cases.md) și verifică [API-ul propus](data-model.md#contracte-api-propuse). **Nu au fost executate și nu fac parte din cele 9 teste ale prototipului.** Se vor folosi aceeași bază temporară separată și conturi fictive distincte pentru fiecare scenariu.
+
+### MVP — programe, sesiuni și progres
+
+| Scenariu | Date / acțiuni | Rezultat așteptat |
+| --- | --- | --- |
+| Migrare și compatibilitate | Se salvează o sesiune rapidă și un PR în schema prototipului, apoi se aplică de două ori migrările noi. | Se păstrează ID-urile, seriile și PR-ul. Sursa și țintele lipsesc. A doua rulare nu dublează datele. |
+| Editor (UC-02) | Se salvează „Push” cu două exerciții, se schimbă ordinea și se încearcă o actualizare cu zero repetări la al doilea exercițiu. | Ordinea validă persistă. Răspunsul 422 lasă întregul program în ultima stare validă. Alt cont primește 404 la citire și modificare. |
+| Copia zilei (UC-03) | Se pornește ziua cu Bench Press 3 × 8 și Incline Dumbbell Press 3 × 10. Se schimbă prima țintă în program și se reia sesiunea. | Aceeași sesiune păstrează ordinea și țintele inițiale. Exercițiile fără serii efectuate nu generează performanțe. |
+| Finalizare cu mai multe exerciții | Pe un cont fără PR-uri se salvează 60 kg × 8 la primul exercițiu și 20 kg × 10 la al doilea. Se repetă finalizarea. | O singură sesiune în istoric, volum de 680 kg·repetări, două PR-uri distincte și câte un eveniment pentru fiecare. |
+| Intervale (UC-04) | Se folosesc seriile din 2 și 5 noiembrie 2026 pentru perioada 1–7 noiembrie. Se repetă cu interval gol și cu date inversate. | Maxim 65 kg, volum 870 kg·repetări și două sesiuni în săptămâna selectată. Intervalul gol nu generează puncte, iar cel inversat primește 422. |
+
+### După MVP — calendar personal (UC-05, CF-21)
+
+Se repetă fluxul pentru un cont fără antrenor, un client asociat și un antrenor în calendarul său. Pentru fiecare se verifică datele returnate de `GET /calendar`, istoricul și indicatorii înainte și după finalizare.
+
+| Scenariu | Date / acțiuni | Rezultat așteptat |
+| --- | --- | --- |
+| Programare și mutare | „Push” este programat pe 2 noiembrie și mutat pe 3 noiembrie. | O singură intrare pe 3 noiembrie, fără sesiune, volum sau PR. Ziua din program rămâne neschimbată. |
+| Anulare | Se programează aceeași zi de două ori și se anulează prima intrare. | A doua programare și programul rămân disponibile. Pornirea din intrarea anulată primește 404. |
+| Pornire concurentă | Două cereri `POST /sessions` cu același `calendarEntryId`, urmate de mutare și anulare. | Un singur ID de sesiune, o singură copie a țintelor. Mutarea și anularea primesc 409. |
+| Reluare și finalizare | Se salvează o serie, se reîncarcă pagina, se reia sesiunea și se repetă finalizarea. | Aceeași intrare trece prin „Planificat”, „În curs” și „Finalizat”. Calendarul și istoricul deschid aceeași sesiune. |
+| Limita zilei (RB-07–09) | Client în `Europe/Bucharest`, antrenor în `UTC`. Sesiune rapidă începută pe 5 noiembrie 2026 la 21:55 UTC și finalizată la 22:05 UTC. | Ambele calendare ale clientului, deschise de cei doi participanți, arată sesiunea pe 5 noiembrie. Progresul clientului o include pe 6 noiembrie, după ora locală a finalizării. |
+
+### După MVP — antrenor și clienți (UC-06–07, CF-17–20)
+
+Se folosesc un antrenor, doi clienți (Alex și Maria) și un cont neasociat. Fiecare verificare de acces se repetă prin API, independent de comenzile vizibile în interfață.
+
+| Scenariu | Date / acțiuni | Rezultat așteptat |
+| --- | --- | --- |
+| Invitații | Antrenorul invită ambii clienți. Se repetă invitația pentru Alex. Alex acceptă, Maria refuză. | Invitația duplicată primește 409. Înainte de acceptare, accesul la antrenamente primește 404. După răspuns, doar calendarul și istoricul lui Alex sunt accesibile dintre cele două. |
+| Izolare între clienți | Cu ambele asocieri active se cere sesiunea lui Alex pe ruta Mariei. Se încearcă și o programare pentru Maria cu o zi a lui Alex. | Ambele cereri primesc 404. Nu apar modificări în niciun calendar. Contul neasociat nu poate consulta datele clienților. |
+| Planuri și șabloane (RB-12) | Se atribuie același șablon ambilor clienți. Se schimbă ținta numai pentru Alex. | Copiile au ID-uri distincte. Șablonul și planul Mariei păstrează țintele inițiale. Modificarea unui program personal al lui Alex de către antrenor primește 404. |
+| Rezultate și permisiuni | Alex începe planul din UC-07. Antrenorul consultă seriile salvate, apoi încearcă să le modifice și să finalizeze sesiunea prin rutele personale. | Citirea prin ruta clientului reușește. Scrierile primesc 404. După finalizarea de către Alex, doar indicatorii lui includ volumul de 1.195 kg·repetări. |
+| Încetarea asocierii | Alex încheie asocierea în timp ce antrenorul are editorul deschis. Se încearcă salvarea și recitirea cu sesiunea de autentificare existentă. Se repetă cu încetarea inițiată de antrenor. | Cererile ulterioare primesc 404. Alex păstrează programările, programele și rezultatele. Accesul la Maria rămâne neschimbat. |
+
+### Verificări manuale propuse pentru E-13–15
+
+1. La 360, 768 și 1440 px, navighează cu tastatura între date, deschide o zi liberă și programează un antrenament. Verifică focusul, etichetele de stare și revenirea din editor la data aleasă.
+2. Întârzie încărcarea calendarului lui Alex și treci la Maria. Verifică numele, fusul orar și data. Răspunsul întârziat pentru Alex nu trebuie să înlocuiască datele Mariei.
+3. Revino la „Calendarul meu” și verifică separarea antrenamentelor personale. După încetarea unei asocieri, redeschide legătura către client și verifică mesajul „Resursa nu a fost găsită”.
