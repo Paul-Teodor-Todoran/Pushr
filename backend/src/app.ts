@@ -17,7 +17,7 @@ import { programsModule } from './modules/programs.js';
 import { calendarModule } from './modules/calendar.js';
 export async function createApp(pool: pg.Pool, config: Config) {
   const app = express(); app.disable('x-powered-by');
-  app.use(helmet({contentSecurityPolicy:{directives:{imgSrc:["'self'","data:","https://static.exercisedb.dev"]}}}));
+  app.use(helmet({contentSecurityPolicy:{directives:{imgSrc:["'self'","data:","https://static.exercisedb.dev","https://raw.githubusercontent.com/yuhonas/free-exercise-db/"]}}}));
   app.use((req,res,next) => {
     res.locals.requestId = randomUUID(); res.setHeader('X-Request-ID',res.locals.requestId);
     const start = Date.now();

@@ -28,7 +28,7 @@ Conturile de test au emailuri UUID `test-…@example.com`, numele „Alex” și
 
 | Scenariu | Date / verificări | Rezultat |
 | --- | --- | --- |
-| Migrare și seed repetabile | Două aplicări, patru rânduri în `schema_migrations`, exact 34 de exerciții, corespondența cu ghidurile și 68 de fișiere JPEG | Trecut |
+| Migrare și seed repetabile | Două aplicări, patru rânduri în `schema_migrations`, exact 34 de exerciții, corespondența cu ghidurile și formatul celor 68 de URL-uri externe pentru fotografii | Trecut |
 | Conturi și profil | Register invalid 422, email duplicat normalizat 409, parolă greșită 401, cookie HttpOnly/SameSite, recuperare CSRF, profil/fus orar salvat și regăsit la login, logout revocă accesul, hash fără parolă brută | Trecut |
 | Catalog | `Piept` + `barbell` + `bench` → Bench Press; căutare fără rezultat; pagină/tip invalide respinse | Trecut |
 | Flux PR și istoric | Sesiune anterioară 60×8; apoi 60×8, 65×6, 65×5: trei serii recitite, volum 1195.00, PR 65.00 susținut de prima serie de 65 kg; repetarea finalizării identică; 65×4 nu produce PR; completed nu permite modificare/ștergere; agregări numai din finalizate | Trecut |
@@ -62,7 +62,7 @@ La 360, 768 și 1440 px au fost verificate dimensiunile paginii și ale panouril
 Urmează fluxul de probă din [README](../README.md), apoi:
 
 1. La 360, 768 și 1440 px verifică login/register, dashboard, filtre, recorduri, formularul de serii și profilul: fără scroll orizontal; navigare inferioară pe mobil și sidebar pe desktop.
-2. Deschide un ghid standard, verifică ambele fotografii și pornește și oprește GIF-ul. Filtrele și căutarea trebuie să se combine și să reseteze pagina.
+2. Deschide un ghid standard, verifică ambele fotografii și pornește și oprește GIF-ul. Blochează încărcarea imaginilor de la `raw.githubusercontent.com` și verifică mesajul „Fotografie indisponibilă” și accesul la GIF. Filtrele și căutarea trebuie să se combine și să reseteze pagina.
 3. Navighează cu Tab/Shift+Tab/Enter. Etichetele, focusul, afișarea parolei și mesajele de eroare trebuie să fie accesibile. Verifică și cu un cititor de ecran.
 4. Introdu parole diferite în formularul de înregistrare; nu trebuie trimis contul. După înregistrare, login-ul trebuie să păstreze emailul și să arate confirmarea.
 5. Salvează o serie și reîncarcă pagina; apoi închide/redeschide aplicația cu aceeași bază. Datele salvate trebuie să rămână. Părăsește un formular modificat și verifică avertizarea.

@@ -14,7 +14,7 @@ import { createApp } from '../src/app.js';
 import { createPool } from '../src/database/db.js';
 import { migrate } from '../src/database/migrate.js';
 import { seed } from '../src/database/seed.js';
-import { guides } from '../../frontend/src/guides.js';
+import { guides, photoUrl } from '../../frontend/src/guides.js';
 const origin = 'http://localhost:5173';
 const password = 'Test-only-password-123';
 const testPort = Number(process.env.TEST_PG_PORT ?? 15439);
@@ -49,9 +49,11 @@ test('migration and seed are repeatable; catalog contains 34 unique exercises', 
   for (const {ref,photo,description} of guides.values()) {
     assert.match(ref,/^[A-Za-z0-9_-]{1,48}$/);
     assert.ok(description.trim());
-    for (const index of [0,1]) {
-      const file = await readFile(new URL(`../../frontend/public/exercises/${photo}-${index}.jpg`,import.meta.url));
-      assert.equal(file.readUInt16BE(0),0xffd8);
+    for (const index of [0,1] as const) {
+      const url = new URL(photoUrl(photo,index));
+      assert.equal(url.origin,'https://raw.githubusercontent.com');
+      assert.match(url.pathname,/^\/yuhonas\/free-exercise-db\/[a-f0-9]{40}\/exercises\/[\w-]+\/[01]\.jpg$/);
+      assert.ok(url.pathname.endsWith('/'+photo+'/'+index+'.jpg'));
     }
   }
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM schema_migrations')).rows[0].count,4);

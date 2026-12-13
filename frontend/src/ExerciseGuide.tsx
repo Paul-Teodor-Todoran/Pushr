@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ImageIcon, Pause, Play, X } from 'lucide-react';
 import { useResource } from './api';
 import { Status } from './components';
-import { guides, standardFor } from './guides';
+import { guides, photoUrl, standardFor } from './guides';
 
 export interface Demonstration {
   exerciseId:string; name:string; bodyParts:string[]; equipments:string[]; gifUrl:string;
@@ -26,8 +26,11 @@ function Dialog({title,children,close}:{title:string;children:ReactNode;close:()
   </dialog>,document.body);
 }
 
-export function GuideImage({slug,index=0,alt}:{slug:string;index?:number;alt:string}) {
-  return <img loading="lazy" src={'/exercises/'+slug+'-'+index+'.jpg'} alt={alt}/>;
+export function GuideImage({slug,index=0,alt}:{slug:string;index?:0|1;alt:string}) {
+  const src = photoUrl(slug,index);
+  const [unavailable,setUnavailable] = useState('');
+  if (unavailable===src) return alt ? <span className="photo-missing">Fotografie indisponibilă</span> : <ImageIcon size={34}/>;
+  return <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={src} alt={alt} onError={()=>setUnavailable(src)}/>;
 }
 
 // A canvas displays a still preview without auto-playing a grid of animations.
@@ -89,7 +92,7 @@ export function ExerciseGuide({movement,remote,card=false,children}:{movement:Mo
       {guide && <>
         <p className="mb-4">{guide.description}</p>
         <div className="guide-photos">{['Poziția inițială','Poziția finală'].map((label,index)=>
-          <figure key={label}><GuideImage slug={guide.photo} index={index} alt={movement.name+' · '+label}/><figcaption>{label}</figcaption></figure>)}</div>
+          <figure key={label}><GuideImage slug={guide.photo} index={index===0 ? 0 : 1} alt={movement.name+' · '+label}/><figcaption>{label}</figcaption></figure>)}</div>
         <a className="text-link" href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noreferrer">Fotografii · free-exercise-db ↗</a>
       </>}
       {remote ? <Animation item={remote}/> : <LiveGuide id={id}/>}

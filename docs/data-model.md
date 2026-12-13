@@ -37,7 +37,7 @@ erDiagram
 | `pr_events` | UUID, sesiune/exercițiu FK cu pereche UNIQUE, seria-sursă FK unică, greutatea veche opțională, greutatea nouă, moment. Reprezintă evenimentul istoric chiar dacă recordul curent este depășit. |
 | `schema_migrations` | Nume fișier SQL unic, momentul aplicării. Administrat de runner. |
 
-FK-urile împiedică referințele inexistente. Exercițiile folosite nu se șterg prin API. Numele sesiunii/exercițiului sunt copii istorice. Migrația 002 adaugă programele și calendarul fără a reinterpreta sesiunile rapide existente. Descrierile în română și legăturile cu fotografiile locale sunt în `frontend/src/guides.ts`.
+FK-urile împiedică referințele inexistente. Exercițiile folosite nu se șterg prin API. Numele sesiunii/exercițiului sunt copii istorice. Migrația 002 adaugă programele și calendarul fără a reinterpreta sesiunile rapide existente. Descrierile în română și identificatorii fotografiilor externe sunt în `frontend/src/guides.ts`.
 
 Indexuri explicite: sesiuni pe `(user_id, completed_at DESC)`, sesiuni de autentificare pe utilizator, exerciții pe grupă și `session_exercises(exercise_id,session_id)`. Cheile unice creează și indexurile necesare pentru upsert-uri.
 

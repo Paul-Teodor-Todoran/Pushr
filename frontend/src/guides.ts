@@ -1,5 +1,10 @@
 // Pushr names stay stable across historical snapshots. Keep only permanent ExerciseDB
-// references here. Photos are from free-exercise-db (see public/exercises/README.md).
+// references here. Pin the source revision so changes upstream don't change a guide.
+const photoBase = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/583f22e9361376e76762d4bb95129254717a6cb5/exercises/';
+export function photoUrl(slug:string,index:0|1) {
+  return photoBase + encodeURIComponent(slug) + '/' + index + '.jpg';
+}
+
 export type Guide = {ref:string;photo:string;description:string;variant?:boolean};
 export const guides = new Map<string,Guide>([
   ['Bench Press',{ref:'EIeI8Vf',photo:'Barbell_Bench_Press_-_Medium_Grip',

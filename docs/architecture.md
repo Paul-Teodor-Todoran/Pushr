@@ -30,7 +30,7 @@ flowchart LR
 
 | Componentă | Fișiere / responsabilitate |
 | --- | --- |
-| Interfață | `frontend/src/pages/`: formulare, pagini, filtre, sesiuni, profil și stări de încărcare/eroare/listă goală. Componenta `ExerciseGuide` afișează descrierea și fotografiile locale, iar GIF-ul și instrucțiunile sunt încărcate la cerere. |
+| Interfață | `frontend/src/pages/`: formulare, pagini, filtre, sesiuni, profil și stări de încărcare/eroare/listă goală. Componenta `ExerciseGuide` afișează descrierea locală și cere fotografiile direct de la `raw.githubusercontent.com/yuhonas/free-exercise-db/` folosind o revizie fixă. O eroare de încărcare a fotografiilor lasă accesibile descrierea și comenzile GIF. |
 | Navigare și layout | `main.tsx`: pagini private, revenire după login, sidebar desktop și navigare inferioară mobilă. Paginile Recorduri și Progres sunt încărcate separat pentru a amâna încărcarea Recharts. |
 | Client API | `api.ts`: fetch same-origin, erori structurate, token CSRF numai în memorie, invalidarea contului la expirarea sesiunii. Nu persistă rezultate sau JWT în browser. |
 | Autentificare UI | `auth.tsx`: restabilește profilul și CSRF după reîncărcare; eroarea de rețea are reîncercare distinctă de utilizator neautentificat. |

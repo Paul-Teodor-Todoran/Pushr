@@ -382,6 +382,7 @@ dialog::backdrop { background: #29233d80; }
 .guide-dialog .text-link { font-size: .76rem; }
 .guide-photos { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-bottom: 8px; }
 .guide-photos img { width: 100%; aspect-ratio: 1.25; object-fit: contain; }
+.photo-missing { display: grid; place-items: center; aspect-ratio: 1.25; background: #f3edff; color: #5d30ae; border-radius: 12px; text-align: center; font-size: .85rem; }
 .guide-photos figcaption { font-size: .79rem; text-align: center; color: #6a5a80; }
 .guide-player { height: 210px; border-top: 1px solid #eee8f5; margin: 15px 0; }
 .guide-player .button { position: absolute; right: 0; bottom: 0; }
