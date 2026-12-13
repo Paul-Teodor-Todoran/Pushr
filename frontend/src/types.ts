@@ -1,5 +1,6 @@
 export interface User { isTrainer: boolean; id: string; email: string; displayName: string; timezone: string }
-export interface Exercise { id: string; name: string; type: string; muscleGroup: string; muscleGroupId: string }
+export interface Exercise { personal: boolean; id: string; name: string; type: string; muscleGroup: string; muscleGroupId: string }
+export type ExerciseOption = Pick<Exercise,'id'|'name'|'type'>;
 export interface Page<T> { items: T[]; total: number; page: number; pageSize: number }
 export interface SetEntry { id: string; setNumber: number; weightKg: string; reps: number }
 export interface SessionSummary { exerciseCount: number; volume: string; id: string; name: string; status: 'in_progress' | 'completed'; startedAt: string; completedAt: string | null }

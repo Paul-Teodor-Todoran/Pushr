@@ -4,12 +4,13 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { useResource } from '../api';
 import { useAuth } from '../auth';
 import { DateFields, Empty, Status } from '../components';
-import { date, number, shiftDay, today, type Exercise, type Page, type PersonalRecord, type ProgressDay, type Summary } from '../types';
+import { date, number, shiftDay, today, type ExerciseOption, type PersonalRecord, type ProgressDay, type Summary } from '../types';
 
 function Metrics({query,title}:{query:string;title:string}) {
   const result = useResource<Summary>('/stats/summary?'+query);
   const data = result.data;
-  return <section className="mb-6"><h2>{title}</h2><p className="muted mb-3">{new URLSearchParams(query).get('from')} – {new URLSearchParams(query).get('to')}</p><Status {...result}/>
+  const range = new URLSearchParams(query);
+  return <section className="mb-6"><h2>{title}</h2><p className="muted mb-3">{range.get('from')} – {range.get('to')}</p><Status {...result}/>
     {data && (data.sessions ? <div className="stats-grid">
       {[[number(data.maxWeightKg!)+' kg','Greutate maximă'],[number(data.volume),'Volum · kg × repetări'],[data.sessions,'Sesiuni finalizate']].map(([value,label])=>
         <div className="stat-card metric" key={label}><strong>{value}</strong><span>{label}</span></div>)}
@@ -52,7 +53,7 @@ export function Progress() {
   const {user} = useAuth();
   const now = today(user!.timezone);
   const from = params.get('from') || shiftDay(now,-29), to=params.get('to') || now;
-  const catalog = useResource<Page<Exercise>>('/exercises?pageSize=100');
+  const catalog = useResource<ExerciseOption[]>('/exercises/options');
   const records = useResource<PersonalRecord[]>('/records');
   const exerciseId = params.get('exerciseId') || records.data?.[0]?.exerciseId || '';
   const record = records.data?.find(x=>x.exerciseId===exerciseId);
@@ -67,13 +68,13 @@ export function Progress() {
       setCompare(false);setParams(Object.fromEntries(Array.from(data,([k,v])=>[k,String(v)])));setSecond('');
     }}>
       <label>Exercițiu<select name="exerciseId" defaultValue={exerciseId} required>
-        <option value="">Alege un exercițiu</option>{catalog.data.items.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
+        <option value="">Alege un exercițiu</option>{catalog.data.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
       </select></label><DateFields from={from} to={to} required/><button className="button primary">Aplică</button>
     </form>}
     {record && <div className="info-banner"><p><strong>Record personal, toate sesiunile</strong> · {record.name} · {number(record.bestWeightKg)} kg · {date(record.achievedAt,user!.timezone)}</p></div>}
     {exerciseId && <>
-      <Metrics query={query} title={catalog.data?.items.find(x=>x.id===exerciseId)?.name ?? 'Progres'}/>
-      <button className="text-link mb-5" aria-expanded={compare} onClick={()=>setCompare(!compare)}>{compare?'Ascunde comparația':'Compară cu o altă perioadă'}</button>
+      <Metrics query={query} title={catalog.data?.find(x=>x.id===exerciseId)?.name ?? 'Progres'}/>
+      <button className="text-link mb-5" aria-expanded={compare} onClick={()=>{setCompare(!compare);setSecond('');}}>{compare?'Ascunde comparația':'Compară cu o altă perioadă'}</button>
       {compare && <><form className="panel filter-panel control-row mb-6" onSubmit={e=>{
         e.preventDefault();const data = new FormData(e.currentTarget);
         setSecond(new URLSearchParams({exerciseId,from:String(data.get('from')),to:String(data.get('to'))}).toString());

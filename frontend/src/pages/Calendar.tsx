@@ -94,7 +94,7 @@ export function Calendar() {
   const result = useResource<{entries:Entry[]}>(base+'/calendar?from='+first+'&to='+last);
   const entries = result.data?.entries.filter(x=>x.date===selected);
   const day = params.get('day');
-  function select(date:string) { setParams(day ? {date,day} : {date}); }
+  function select(date:string) { setParams(day!==null ? {date,day} : {date}); }
   function reload(date:string) { setParams({date},{replace:true}); result.retry(); }
   return <><div className="page-heading"><div><span className="eyebrow">{timezone}</span>
     <h1>{client?'Calendar · '+client.name:'Calendarul meu'}<span className="text-purple">.</span></h1></div>

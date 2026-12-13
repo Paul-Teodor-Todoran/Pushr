@@ -4,15 +4,15 @@ import { Check, Plus, Save, Trash2, Trophy, Dumbbell } from 'lucide-react';
 import { api, json, useAction, useResource } from '../api';
 import { useOwner } from './Clients';
 import { DateFields, Empty, Notice, Pager, Status, useUnsavedChanges } from '../components';
-import { date, number, equipment, type Exercise, type Page, type Session, type SessionSummary } from '../types';
+import { date, number, equipment, type ExerciseOption, type Page, type Session, type SessionSummary } from '../types';
 export function NewSession() {
-  const catalog = useResource<Page<Exercise>>('/exercises?pageSize=100'); const [exerciseId,setExerciseId] = useState(''); const [busy,setBusy] = useState(false); const [error,setError] = useState(''); const navigate = useNavigate();
+  const catalog = useResource<ExerciseOption[]>('/exercises/options'); const [exerciseId,setExerciseId] = useState(''); const [busy,setBusy] = useState(false); const [error,setError] = useState(''); const navigate = useNavigate();
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try { const session = await api<Session>('/sessions',json('POST',{exerciseId})); navigate(`/sessions/${session.id}`,{replace: true}); }
     catch (error) { setError((error as Error).message); } finally { setBusy(false); }
   }
-  return <><div className="page-heading"><div><span className="eyebrow">MAI APROAPE DE URMĂTORUL PR</span><h1>Înregistrează performanță<span className="text-purple">.</span></h1><p className="muted">Alege un exercițiu, salvează seriile și finalizează sesiunea.</p></div></div><section className="panel narrow"><span className="feature-icon"><Dumbbell/></span><h2>Cu ce te antrenezi astăzi?</h2><p className="muted">O sesiune rapidă urmărește un singur exercițiu. Recordul se calculează după finalizare.</p><Status {...catalog}/>{catalog.data && <form className="form-stack" onSubmit={submit}><label>Exercițiu<select required value={exerciseId} onChange={e => setExerciseId(e.target.value)}><option value="">Selectează un exercițiu</option>{catalog.data.items.map(e => <option key={e.id} value={e.id}>{e.name} · {equipment[e.type]}</option>)}</select></label><Notice error={error}/><button className="button primary" disabled={busy || !exerciseId}>{busy ? 'Se creează…' : 'Începe sesiunea'}</button><Link className="text-link" to="/records">Înapoi la recorduri</Link></form>}</section></>;
+  return <><div className="page-heading"><div><span className="eyebrow">MAI APROAPE DE URMĂTORUL PR</span><h1>Înregistrează performanță<span className="text-purple">.</span></h1><p className="muted">Alege un exercițiu, salvează seriile și finalizează sesiunea.</p></div></div><section className="panel narrow"><span className="feature-icon"><Dumbbell/></span><h2>Cu ce te antrenezi astăzi?</h2><p className="muted">O sesiune rapidă urmărește un singur exercițiu. Recordul se calculează după finalizare.</p><Status {...catalog}/>{catalog.data && <form className="form-stack" onSubmit={submit}><label>Exercițiu<select required value={exerciseId} onChange={e => setExerciseId(e.target.value)}><option value="">Selectează un exercițiu</option>{catalog.data.map(e => <option key={e.id} value={e.id}>{e.name} · {equipment[e.type]}</option>)}</select></label><Notice error={error}/><button className="button primary" disabled={busy || !exerciseId}>{busy ? 'Se creează…' : 'Începe sesiunea'}</button><Link className="text-link" to="/records">Înapoi la recorduri</Link></form>}</section></>;
 }
 
 type Draft = { exercise:string; setNumber:number; weightKg:string; reps:string };

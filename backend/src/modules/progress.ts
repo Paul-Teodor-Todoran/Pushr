@@ -4,6 +4,10 @@ import { z } from 'zod';
 import { localDate, ordered, period, uuid } from '../http.js';
 export function progressModule(pool: pg.Pool) {
   const router = Router();
+  router.get('/achievements',async (_req,res) => {
+    const {rows} = await pool.query('SELECT code,earned_at AS "earnedAt" FROM achievements WHERE user_id=$1 ORDER BY earned_at',[res.locals.auth.id]);
+    res.json(rows);
+  });
   router.get('/records', async (req,res) => {
     const { exerciseId } = z.object({ exerciseId: uuid.optional() }).strict().parse(req.query);
     const { rows } = await pool.query(`SELECT p.id,p.exercise_id AS "exerciseId",e.name,p.best_weight_kg AS "bestWeightKg",p.achieved_at AS "achievedAt",s.reps

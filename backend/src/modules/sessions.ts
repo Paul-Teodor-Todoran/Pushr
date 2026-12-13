@@ -33,7 +33,7 @@ export function sessionsModule(pool: pg.Pool) {
     const owner = {...res.locals.auth,associationId:null};
     const result = await transaction(pool, async db => {
       if ('exerciseId' in input) {
-        const exercise = (await db.query('SELECT id,name FROM exercises WHERE id=$1',[input.exerciseId])).rows[0];
+        const exercise = (await db.query('SELECT id,name FROM exercises WHERE id=$1 AND (user_id IS NULL OR user_id=$2)',[input.exerciseId,owner.id])).rows[0];
         if (!exercise) throw new HttpError(404,'NOT_FOUND','Exercițiul nu a fost găsit.');
         const {rows} = await db.query('INSERT INTO workout_sessions(user_id,name_snapshot) VALUES($1,$2) RETURNING id',[owner.id,exercise.name]);
         await db.query('INSERT INTO session_exercises(session_id,exercise_id,exercise_name_snapshot,position) VALUES($1,$2,$3,1)',[rows[0].id,exercise.id,exercise.name]);
@@ -115,6 +115,12 @@ export function sessionsModule(pool: pg.Pool) {
         if (changed.rowCount) await client.query('INSERT INTO pr_events(session_id,exercise_id,performed_set_id,previous_weight_kg,new_weight_kg,achieved_at) VALUES($1,$2,$3,$4,$5,now())', [id,set.exercise_id,set.id,old?.best_weight_kg ?? null,set.weight_kg]);
       }
       await client.query("UPDATE workout_sessions SET status='completed',completed_at=now() WHERE id=$1", [id]);
+      // Serialize the threshold check for parallel completions of unrelated exercises.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[res.locals.auth.id]);
+      await client.query(`INSERT INTO achievements(user_id,code)
+        SELECT $1::uuid,'three_days' WHERE NOT EXISTS (SELECT 1 FROM achievements WHERE user_id=$1 AND code='three_days')
+        AND (SELECT count(DISTINCT (completed_at AT TIME ZONE $2)::date) FROM workout_sessions
+          WHERE user_id=$1 AND status='completed')>=3 ON CONFLICT DO NOTHING`,[res.locals.auth.id,res.locals.auth.timezone]);
       return detail(client,id,res.locals.auth.id);
     }); res.json(result);
   });

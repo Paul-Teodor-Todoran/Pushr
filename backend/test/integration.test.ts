@@ -40,7 +40,7 @@ async function session(auth: Awaited<ReturnType<typeof account>>,exerciseId: str
 }
 test('migration and seed are repeatable; catalog contains 34 unique exercises', async () => {
   const count = await pool.query('SELECT count(*)::int AS count FROM exercises'); assert.equal(count.rows[0].count,34);
-  assert.equal((await pool.query('SELECT count(*)::int AS count FROM schema_migrations')).rows[0].count,2);
+  assert.equal((await pool.query('SELECT count(*)::int AS count FROM schema_migrations')).rows[0].count,3);
 });
 test('upgrading a quick workout preserves the set and PR without retroactive targets',async () => {
   await pool.query('CREATE DATABASE pushr_upgrade');
@@ -236,6 +236,7 @@ test('trainer consent, independent copies, read-only client sessions and immedia
   await invite(a).expect(404);
   await pool.query('INSERT INTO trainers VALUES($1)',[t.user.id]);
   const link = '/associations/'+(await invite(a).expect(201)).body.id;
+  await write('patch','/me',a).send({displayName:'Alex',timezone:'Europe/Bucharest'}).expect(200);
   await invite(a).expect(409);
   await get(t,client+november).expect(404);
   await write('patch',link,t).send({action:'accept'}).expect(404);
@@ -267,9 +268,57 @@ test('trainer consent, independent copies, read-only client sessions and immedia
   await write('post',path+'/complete',a).expect(200);
   assert.equal((await get(t,client+november)).body.entries[0].status,'completed');
   assert.equal((await get(t,'/stats/summary')).body.sessions,0);
+  await pool.query("UPDATE workout_sessions SET completed_at='2026-11-05T13:00Z' WHERE id=$1",[workout.id]);
+  const quick = await session(a,input.days[0].exercises[0].exerciseId,[['65',6]]);
+  await write('post','/sessions/'+quick.id+'/complete',a).expect(200);
+  await pool.query("UPDATE workout_sessions SET started_at='2026-11-05T21:55Z',completed_at='2026-11-05T22:05Z' WHERE id=$1",[quick.id]);
+  const calendar = (await get(t,client+november)).body;
+  assert.equal(calendar.timezone,'Europe/Bucharest');
+  assert.equal(calendar.entries.find((x:{sessionId:string})=>x.sessionId===quick.id).date,'2026-11-05');
+  assert.equal((await get(a,'/stats/summary?from=2026-11-06&to=2026-11-06')).body.sessions,1);
   await write('patch',link,a).send({action:'end'}).expect(200);
   for (const route of [november,path,'/sessions','/programs']) await get(t,client+route).expect(404);
   await write('put',client+'/programs/'+pa.id,t).send(input).expect(404);
   await get(t,other+november).expect(200); await get(a,'/programs/'+pa.id).expect(200);
-  assert.equal((await get(a,november)).body.entries[0].sessionId,workout.id);
+  assert.ok((await get(a,november)).body.entries.some((x:{sessionId:string})=>x.sessionId===workout.id));
+});
+test('personal exercises remain private in searches, quick sessions, plans and trainer templates',async () => {
+  const a = await account(), b = await account();
+  const item = {name:'My press',type:'barbell',muscleGroupId:(await exercise(a.cookie)).muscleGroupId};
+  const exerciseId = (await write('post','/exercises',a).send(item).expect(201)).body.id;
+  await write('post','/exercises',a).send(item).expect(409);
+  assert.equal((await exercise(a.cookie,item.name)).personal,true);
+  assert.equal(await exercise(b.cookie,item.name),undefined);
+  assert.equal((await get(b,'/exercises/options')).body.some((x:{id:string})=>x.id===exerciseId),false);
+  await write('post','/sessions',b).send({exerciseId}).expect(404);
+  const input={name:'Upper',days:[{name:'Press',exercises:[{exerciseId,targetSets:3,targetReps:8}]}]};
+  await write('post','/programs',b).send(input).expect(404);
+  const program = (await write('post','/programs',a).send(input).expect(201)).body;
+  await write('post','/sessions',a).send({programDayId:program.days[0].id}).expect(201);
+  const templateId = (await write('post','/programs',a).send({...input,isTemplate:true}).expect(201)).body.id;
+  await pool.query('INSERT INTO trainers VALUES($1)',[a.user.id]);
+  const link = (await write('post','/associations',a).send({email:b.email}).expect(201)).body.id;
+  await write('patch','/associations/'+link,b).send({action:'accept'}).expect(200);
+  await write('post','/clients/'+b.user.id+'/programs',a).send({templateId}).expect(422);
+  await write('post','/clients/'+b.user.id+'/programs',a).send(input).expect(404);
+  await write('post','/exercises',b).send(item).expect(201);
+});
+test('distinct training days award one achievement even when a session repeats an exercise',async () => {
+  const a = await account(), input = await plan(a);
+  const ex = input.days[0].exercises[0];
+  for (const days of [2,1]) {
+    const {id} = await session(a,ex.exerciseId,[['50',5]]);
+    await write('post','/sessions/'+id+'/complete',a).expect(200);
+    await pool.query("UPDATE workout_sessions SET completed_at=now()-$2*interval '1 day' WHERE id=$1",[id,days]);
+  }
+  assert.deepEqual((await get(a,'/achievements')).body,[]);
+  input.days[0].exercises = [ex,ex];
+  const programDayId = (await write('post','/programs',a).send(input)).body.days[0].id;
+  const workout = (await write('post','/sessions',a).send({programDayId}).expect(201)).body;
+  for (const x of workout.exercises) await write('put','/sessions/'+workout.id+'/exercises/'+x.id+'/sets/1',a).send({weightKg:'60',reps:5}).expect(200);
+  for (let i=0;i<2;i++) await write('post','/sessions/'+workout.id+'/complete',a).expect(200);
+  const awards = (await get(a,'/achievements').expect(200)).body;
+  assert.equal(awards.length,1); assert.equal(awards[0].code,'three_days');
+  const summary = (await get(a,'/stats/summary?exerciseId='+ex.exerciseId)).body;
+  assert.equal(summary.sessions,3); assert.equal(summary.volume,'1100.00');
 });

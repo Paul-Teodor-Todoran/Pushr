@@ -65,8 +65,8 @@ async function save(db: pg.PoolClient, owner: Owner, input: Plan, id?: string) {
     }
     const inserted = await db.query(`INSERT INTO planned_exercises(program_day_id,exercise_id,position,target_sets,target_reps)
       SELECT $1,e.id,x.position,x.sets,x.reps FROM unnest($2::uuid[],$3::int[],$4::int[]) WITH ORDINALITY
-      AS x(id,sets,reps,position) JOIN exercises e ON e.id=x.id`,
-      [dayId,day.exercises.map(x => x.exerciseId),day.exercises.map(x => x.targetSets),day.exercises.map(x => x.targetReps)]);
+      AS x(id,sets,reps,position) JOIN exercises e ON e.id=x.id WHERE e.user_id IS NULL OR e.user_id=$5`,
+      [dayId,day.exercises.map(x => x.exerciseId),day.exercises.map(x => x.targetSets),day.exercises.map(x => x.targetReps),owner.associationId ? null : owner.id]);
     if (inserted.rowCount !== day.exercises.length) missing();
   }
   return read(db,owner,id!);
@@ -87,6 +87,10 @@ export function programsModule(pool: pg.Pool) {
     if (!copy.success) return save(db,owner,program.parse(req.body));
     const source = await read(db,{...owner,id:actor,associationId:null},copy.data.templateId);
     if (!source.isTemplate) missing();
+    if (owner.associationId && (await db.query(`SELECT 1 FROM program_days d
+      JOIN planned_exercises x ON x.program_day_id=d.id JOIN exercises e ON e.id=x.exercise_id
+      WHERE d.program_id=$1 AND d.archived_at IS NULL AND e.user_id IS NOT NULL`,[source.id])).rowCount)
+      throw new HttpError(422,'PRIVATE_EXERCISE','Pentru clienți, alege un șablon cu exerciții standard.');
     const days = source.days.map((d: Plan['days'][number]) => ({name:d.name,weekday:d.weekday,exercises:d.exercises}));
     return save(db,owner,{name:source.name,description:source.description,days});
   },201));

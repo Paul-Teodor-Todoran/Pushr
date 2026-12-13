@@ -46,7 +46,7 @@ function NotFound() { return <div className="initial-state"><Brand/><h1>Pagina n
 function RouteError() { const error = useRouteError(); console.error(error); return <div className="initial-state"><Brand/><h1>Pagina nu a putut fi afișată.</h1><p>Reîncarcă pagina pentru a reîncerca.</p><a href="/dashboard" className="button primary">Reîncarcă</a></div>; }
 const workoutRoutes = [
   {path:'programs',element:<Programs/>},{path:'programs/new',element:<Editor/>},
-  {path:'programs/:id',element:<ProgramPage/>},{path:'programs/:id/edit',element:<ProgramPage edit/>},
+  {path:'programs/:id',element:<ProgramPage/>},{path:'programs/:id/edit',element:<ProgramPage key="edit" edit/>},
   {path:'calendar',element:<Calendar/>},{path:'history',element:<History/>},
   {path:'history/:id',element:<SessionPage key="history"/>}
 ];

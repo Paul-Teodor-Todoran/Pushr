@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-
 import { UserPlus } from 'lucide-react';
 import { api, json, useAction, useResource } from '../api';
 import { useAuth } from '../auth';
+import { today } from '../types';
 import { Empty, Notice, Status } from '../components';
 
 interface Association {
@@ -80,7 +81,7 @@ export function ClientLayout() {
   if (!current || lost===clientId) return <><Notice error="Resursa nu a fost găsită."/><Link className="text-link" to="/clients">Înapoi la clienți</Link></>;
   const base = '/clients/'+clientId;
   const destination = pathname.endsWith('/history') ? '/history' : '/calendar';
-  const date = new URLSearchParams(search).get('date');
+  const date = new URLSearchParams(search).get('date') ?? today(current.timezone!);
   const day = date ? '?date='+encodeURIComponent(date) : '';
   return <Client.Provider value={current}>
     <section className="panel filter-panel form-stack mb-6">
