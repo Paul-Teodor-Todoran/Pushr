@@ -1,10 +1,10 @@
-# Testarea prototipului și verificări planificate
+# Testarea Pushr
 
-Prima parte consemnează rezultatele prototipului și limitele verificărilor efectuate. [Verificările planificate](#verificări-planificate) acoperă separat funcțiile viitoare.
+Prima parte descrie verificările executate. [Scenariile de acceptanță](#scenarii-de-acceptanță) detaliază rezultatele așteptate pentru verificările automate și manuale.
 
 ## Mediu și comenzi
 
-Verificări efectuate la 2 decembrie 2026 pe Windows, Node.js 24.13.0 și npm 11.6.2. Testele folosesc un PostgreSQL 18.1 real, temporar, lansat de `embedded-postgres`, și Supertest asupra aplicației Express. Nu există un substitut in-memory pentru SQL și nu sunt folosite conturile/baza de dezvoltare.
+Verificări efectuate la 13 decembrie 2026 pe Windows, Node.js 26.13.0 și npm 11.20.0. Testele folosesc un PostgreSQL 18.1 real, temporar, lansat de `embedded-postgres`, și Supertest asupra aplicației Express. Nu există un substitut in-memory pentru SQL și nu sunt folosite conturile/baza de dezvoltare.
 
 ```powershell
 npm ci
@@ -13,7 +13,7 @@ npm test
 npm run build
 ```
 
-`npm test` inițializează un cluster separat în directorul temporar al sistemului, aplică migrația și seed-ul de două ori, execută scenariile și oprește clusterul. Nu necesită `.env` sau un PostgreSQL instalat separat. Port implicit 15439; pentru un port ocupat/rezervat:
+`npm test` inițializează un cluster separat în directorul temporar al sistemului, aplică migrațiile și seed-ul de două ori, execută scenariile și oprește clusterul. Nu necesită `.env` sau un PostgreSQL instalat separat. Port implicit 15439; pentru un port ocupat/rezervat:
 
 ```powershell
 $env:TEST_PG_PORT='15440'
@@ -28,7 +28,7 @@ Conturile de test au emailuri UUID `test-…@example.com`, numele „Alex” și
 
 | Scenariu | Date / verificări | Rezultat |
 | --- | --- | --- |
-| Migrare și seed repetabile | Două aplicări, un singur rând în `schema_migrations`, exact 34 de exerciții | Trecut |
+| Migrare și seed repetabile | Două aplicări, trei rânduri în `schema_migrations`, exact 34 de exerciții | Trecut |
 | Conturi și profil | Register invalid 422, email duplicat normalizat 409, parolă greșită 401, cookie HttpOnly/SameSite, recuperare CSRF, profil/fus orar salvat și regăsit la login, logout revocă accesul, hash fără parolă brută | Trecut |
 | Catalog | `Piept` + `barbell` + `bench` → Bench Press; căutare fără rezultat; pagină/tip invalide respinse | Trecut |
 | Flux PR și istoric | Sesiune anterioară 60×8; apoi 60×8, 65×6, 65×5: trei serii recitite, volum 1195.00, PR 65.00 susținut de prima serie de 65 kg; repetarea finalizării identică; 65×4 nu produce PR; completed nu permite modificare/ștergere; agregări numai din finalizate | Trecut |
@@ -37,14 +37,25 @@ Conturile de test au emailuri UUID `test-…@example.com`, numele „Alex” și
 | Rollback tranzacțional | Trigger de test provoacă eroare la inserarea evenimentului de 333 kg: răspuns generic 500, sesiunea rămâne în curs, seria există, PR-ul nu apare; după eliminarea trigger-ului, reîncercarea reușește | Trecut |
 | JWT și expirare | Cookie cu JWT modificat și sesiune DB expirată → 401 | Trecut |
 | Erori HTTP / limitare | Origin absent/străin 403, JSON malformat 400, rută absentă 404, prag de login 429 | Trecut |
+| Actualizarea schemei | O sesiune rapidă cu serie și PR din schema 001 supraviețuiește aplicării repetate a migrărilor | Trecut |
+| Programe și sesiuni | Izolare, ordine, editare atomică, două porniri simultane, copie a țintelor, volum 680 și două PR-uri | Trecut |
+| Istoric și progres | Interval local, maxim 65 kg, volum 870, două sesiuni, săptămână de luni, date invalide | Trecut |
+| Calendar | Mutare, anulare, protejarea zilelor programate, pornire concurentă, arhivare | Trecut |
+| Clienți | Acceptare și refuz, șabloane, izolare între clienți, citire fără scriere, miezul nopții în fusul clientului, încetare | Trecut |
+| Exerciții personale | Izolarea bibliotecii, a sesiunilor și a șabloanelor între conturi | Trecut |
+| Consecvență | Trei date distincte, o singură realizare și numărare unică a unei sesiuni cu exercițiu repetat | Trecut |
 
-Rezultat final al suitei: **9 teste trecute, 0 eșuate**. Testul de rollback produce intenționat un log `request_failed`; acesta nu reprezintă un eșec al suitei și nu expune mesajul SQL în răspuns.
+Suita a încheiat cu **16 teste trecute, 0 eșuate**. Testul de rollback produce intenționat un log `request_failed`; acesta nu reprezintă un eșec al suitei și nu expune mesajul SQL în răspuns.
 
-Verificarea TypeScript trece pentru ambele proiecte. Build-ul backend/frontend trece, cu pagina de recorduri/grafic încărcată separat și fără avertismentul inițial de chunk mare. Verificarea HTTP a confirmat 200 pentru pagina dev, ruta frontend `/records` din build, asset-urile JS/CSS și health check-ul bazei de date în ambele moduri. Aceste verificări nu execută JavaScript-ul interfeței într-un browser. Nu este configurat încă un linter separat. Nu se declară UC-02 sau UC-04 integral validate: ele includ funcții din etapele viitoare. UC-01 este acoperit la nivel API; UC-03 este verificat cu sesiune rapidă, fără program-sursă.
+Verificarea TypeScript și build-ul trec pentru ambele proiecte. Nu este configurat un linter separat.
 
-## Verificări manuale de efectuat în browser
+## Verificări în browser
 
-Accesul browser automat nu a fost disponibil: host-ul browserului nu a putut fi accesat, iar fallback-ul Chrome a fost oprit de instrument deoarece URL-ul ferestrei nu putea fi confirmat. **Nu sunt declarate trecute teste vizuale, teste de click end-to-end în browser sau măsurători la 360/768/1440 px.** CSS-ul include breakpoint-uri responsive, dar acestea necesită verificare vizuală.
+O probă locală în Chrome headless, separată de `npm test`, a folosit build-ul servit de Express și o bază temporară. Au fost verificate crearea unui exercițiu personal, selecția din catalog, programul cu două exerciții, programarea și pornirea din calendar, salvarea manuală și automată, rezumatul de 680 kg × repetări, progresul și comparația cu un interval gol. În două contexte de browser s-au verificat invitația, acceptarea și accesul antrenorului la calendar, detalii și istoric fără câmpuri de editare a seriilor.
+
+La 360, 768 și 1440 px au fost verificate dimensiunile paginii și ale panourilor pe dashboard, editor, calendar, sesiune, detaliu, progres și istoric. Nu s-au observat depășiri orizontale în acest flux. Aceste verificări nu acoperă toate combinațiile de date, navigarea completă cu tastatura sau cititoarele de ecran.
+
+## Verificări manuale suplimentare
 
 Urmează fluxul de probă din [README](../README.md), apoi:
 
@@ -62,12 +73,12 @@ Urmează fluxul de probă din [README](../README.md), apoi:
 - Windows a refuzat portul inițial 55439 cu `Permission denied`; portul de test a fost mutat la 15439 și suitele au trecut.
 - Motorul Docker Desktop nu rula; aplicația și testele au folosit PostgreSQL local real. Fișierul Compose este furnizat, dar pornirea prin Docker nu a fost probată în acest mediu.
 - Nu există probe de încărcare p95, backup/restaurare, HTTPS public sau matrice completă Chrome/Firefox/Edge. Țintele CNF-08–10 nu sunt certificate.
-- Sesiunile rapide au un exercițiu, maximum 100 de serii. Nu există planner, intervale de progres, frecvență săptămânală, editare a sesiunilor finalizate, recuperare parolă sau funcționare offline.
+- Limita este de 100 de serii pe exercițiu într-o sesiune. Nu există editare după finalizare, recuperare parolă sau funcționare offline.
 - Unele detalii de validare Zod rămân în engleză. Rate limiting-ul este per proces, fără store distribuit. Migrarea datelor între versiunile majore PostgreSQL nu este automatizată.
 
-## Verificări planificate
+## Scenarii de acceptanță
 
-Scenariile de mai jos extind [cazurile de utilizare](use-cases.md) și verifică [API-ul propus](data-model.md#contracte-api-propuse). **Nu au fost executate și nu fac parte din cele 9 teste ale prototipului.** Se vor folosi aceeași bază temporară separată și conturi fictive distincte pentru fiecare scenariu.
+Scenariile de mai jos extind [cazurile de utilizare](use-cases.md) și verifică [API-ul extins](data-model.md#contracte-api-extinse). Tabelul de la începutul documentului indică ce s-a verificat automat.
 
 ### MVP — programe, sesiuni și progres
 

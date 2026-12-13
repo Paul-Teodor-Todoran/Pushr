@@ -2,7 +2,7 @@
 
 Acest director reunește wireframe-urile și mockup-urile ecranelor principale, fluxurile de navigare și specificațiile detaliate ale interfeței. Imaginile sunt propuneri vizuale preliminare; descrierile de mai jos și [cerințele proiectului](../requirements.md) definesc comportamentul planificat.
 
-**Starea prototipului:** sunt implementate conturi/profil, dashboard, catalogul cu filtre și PR tracking prin sesiuni rapide cu un exercițiu. Se păstrează paleta alb/mov, cardurile rotunjite, sidebar-ul desktop și navigarea inferioară mobilă. Catalogul afișează nume și metadate text, fără imagini. Planner-ul și intervalele de progres sunt prevăzute pentru MVP, iar calendarul personal și fluxurile antrenor–client pentru etapa de după MVP. Pentru fluxurile curente, vezi [README](../../README.md) și [testarea](../testing.md).
+**Starea aplicației** — Ecranele E-01–15 păstrează paleta alb/mov, cardurile rotunjite, navigarea laterală pe desktop și bara inferioară cu meniu extensibil pe mobil. Vezi [README](../../README.md) și [testarea](../testing.md).
 
 ## Wireframe desktop — autentificare, dashboard și antrenament
 
@@ -25,7 +25,7 @@ Panourile ilustrează dashboard-ul (E-09), ziua de antrenament (E-07) și progre
 ## Interpretarea propunerilor vizuale
 
 - Valorile, datele, numele și graficele din imagini sunt exemple de prezentare, nu date reale sau rezultate validate.
-- Autentificarea Google, notificările, caloriile și alegerea temei sunt idei vizuale care nu sunt incluse în cerințele MVP. Realizările de consecvență și compararea perioadelor rămân opționale.
+- Autentificarea Google, notificările, caloriile și alegerea temei sunt idei vizuale care nu sunt incluse în cerințele MVP. Realizarea pentru trei zile de activitate și compararea perioadelor sunt disponibile.
 - Intervalele de repetări din imagini sunt orientative; MVP folosește un număr întreg de repetări planificate, conform modelului de date.
 - Volumul se exprimă în kg·repetări, conform regulii RB-04; indicatorii de timp din imagini nu înlocuiesc indicatorii obligatorii de volum, frecvență și greutate maximă.
 - Variantele de meniu reprezintă alternative de prezentare. Destinațiile necesare sunt definite în fluxurile și specificațiile de mai jos. Ecranele fără imagine dedicată sunt descrise textual.
@@ -83,7 +83,7 @@ La 360 px câmpurile și butoanele rămân vizibile fără scroll orizontal. Ord
 
 Sub titlul „Exerciții” apar căutarea după nume și selectoarele Grupă musculară și Tip. Urmează lista cu numele, grupa principală și tipul fiecărui exercițiu. Pe desktop filtrele sunt pe același rând; pe mobil se așază vertical. Lista include paginare și stări pentru încărcare, eroare și lipsa rezultatelor.
 
-Deschiderea din editor folosește un selector cu aceleași filtre și butoanele „Adaugă selecția” și „Anulează”. Confirmarea păstrează ziua în curs de editare. Biblioteca accesată din meniul principal este doar pentru consultare.
+Deschiderea din editor folosește un selector cu aceleași filtre și butoanele „Adaugă selecția” și „Anulează”. Confirmarea păstrează ziua în curs de editare. Biblioteca principală permite și crearea exercițiilor personale. Catalogul standard este doar pentru consultare.
 
 ### E-05 — Programe (`/programs`)
 

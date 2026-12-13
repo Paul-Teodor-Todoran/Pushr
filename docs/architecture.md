@@ -1,10 +1,10 @@
 # Arhitectura Pushr
 
-Prima parte descrie prototipul implementat. [Arhitectura propusă](#arhitectura-propusă) descrie separat extinderea pentru MVP și funcțiile planificate după MVP.
+Prima parte descrie componentele comune și sesiunile rapide. [Planificarea și calendarul](#planificare-și-calendar) extind acest flux.
 
 ## Scopul incrementului
 
-Pushr este un monolit modular cu frontend separat: React/TypeScript/Tailwind, API REST Express/TypeScript și PostgreSQL. Incrementul livrează conturi/profil, catalog și PR tracking bazat pe sesiuni rapide cu un exercițiu. Păstrează stack-ul și regulile RB-01–06; planificarea din documentația inițială nu este încă implementată. Nu există servicii simulate în fluxul aplicației.
+Pushr este un monolit modular cu frontend separat: React/TypeScript/Tailwind, API REST Express/TypeScript și PostgreSQL. Modulele pentru conturi, catalog, programe, sesiuni, progres, calendar și asocieri folosesc aceeași bază de date. Nu există servicii simulate în fluxul aplicației.
 
 ```mermaid
 flowchart LR
@@ -31,13 +31,15 @@ flowchart LR
 | Componentă | Fișiere / responsabilitate |
 | --- | --- |
 | Interfață | `frontend/src/pages/`: formulare, pagini, filtre, sesiuni, profil și stări de încărcare/eroare/listă goală. Catalogul afișează exclusiv text, fără imagini. |
-| Navigare și layout | `main.tsx`: pagini private, revenire după login, sidebar desktop și navigare inferioară mobilă. Pagina Recorduri este încărcată separat pentru a amâna încărcarea Recharts. |
+| Navigare și layout | `main.tsx`: pagini private, revenire după login, sidebar desktop și navigare inferioară mobilă. Paginile Recorduri și Progres sunt încărcate separat pentru a amâna încărcarea Recharts. |
 | Client API | `api.ts`: fetch same-origin, erori structurate, token CSRF numai în memorie, invalidarea contului la expirarea sesiunii. Nu persistă rezultate sau JWT în browser. |
 | Autentificare UI | `auth.tsx`: restabilește profilul și CSRF după reîncărcare; eroarea de rețea are reîncercare distinctă de utilizator neautentificat. |
 | Strat HTTP | `backend/src/app.ts`, `http.ts`: parsare JSON, Helmet, Origin, garduri de autentificare/CSRF, request ID, coduri HTTP și erori fără stack trace. |
 | Conturi | `modules/auth.ts`: register/login/logout, profil, sesiuni, hash adaptiv și limitare autentificare. |
 | Catalog | `modules/catalog.ts`: filtre cumulative, căutare literală fără wildcard-uri și paginare. |
-| Sesiuni | `modules/sessions.ts`: sesiune rapidă, salvare/reluare/ștergere serii, snapshot nume, finalizare și evenimente PR. |
+| Sesiuni | `modules/sessions.ts`: sesiuni rapide și planificate, salvare/reluare/ștergere serii, snapshot nume, finalizare și evenimente PR. |
+| Planificare | `modules/programs.ts` și `modules/calendar.ts` gestionează programe, șabloane, ținte și programări. |
+| Asocieri | `modules/associations.ts` verifică participanții și stabilește titularul în tranzacția cererii. |
 | Progres | `modules/progress.ts`: recorduri curente și agregări din sesiunile finalizate. |
 | Date | `database/`: pool `pg`, tranzacții, runner de migrații și seed. Interogări parametrizate și constrângeri DB. |
 
@@ -71,11 +73,11 @@ Migrațiile sunt comenzi explicite, nu rulează implicit la pornirea API-ului. R
 
 ## Limite
 
-Planificarea și logger-ul cu mai multe exerciții nu sunt livrate. Statisticile sunt pentru întreaga activitate, cu maxim/volum/sesiuni pe zi pentru exercițiul selectat, grupate în fusul orar al profilului. Selectarea intervalelor și frecvența săptămânală din MVP sunt viitoare. Nu există editare după finalizare, funcționare offline, recuperare parolă, verificare email sau backup automat. Testele de integrare probează tranzacții și izolare; nu certifică performanța sau compatibilitatea vizuală în toate browserele.
+Nu există editare după finalizare, funcționare offline, recuperare parolă, verificare email sau backup automat. Testele de integrare probează tranzacții și izolare; nu certifică performanța sau compatibilitatea vizuală în toate browserele.
 
-## Arhitectura propusă
+## Planificare și calendar
 
-Extensiile păstrează monolitul modular, API-ul REST și baza PostgreSQL. [Modelul propus](data-model.md#modelul-propus) definește relațiile, iar [contractele API](data-model.md#contracte-api-propuse) separă operațiile personale de operațiile antrenorului pentru un client.
+Extensiile păstrează monolitul modular, API-ul REST și baza PostgreSQL. [Modelul extins](data-model.md#modelul-extins) definește relațiile, iar [contractele API](data-model.md#contracte-api-extinse) separă operațiile personale de operațiile antrenorului pentru un client.
 
 ```mermaid
 flowchart LR
@@ -94,7 +96,7 @@ flowchart LR
 
 ### MVP — planificare, înregistrare și progres
 
-| Etapă | Componente și responsabilități propuse |
+| Etapă | Componente și responsabilități |
 | --- | --- |
 | I3 — Planificare | Editorul E-06 folosește catalogul E-04. Modulul de programe verifică titularul, ordinea zilelor și exercițiilor și țintele pozitive. Salvează întregul program sau anulează operația (UC-02). |
 | I4 — Sesiuni și istoric | Din E-07, titularul pornește sau reia o sesiune în E-08. Modulul de sesiuni copiază ziua și exercițiile în ordinea afișată. E-10 și E-11 folosesc datele sesiunii, inclusiv după editarea programului (UC-03). |
@@ -125,10 +127,10 @@ Autentificarea identifică persoana care face cererea. Pentru rutele personale, 
 
 Modulul de asocieri permite doar destinatarului să accepte sau să refuze invitația. Oricare dintre participanți poate încheia o asociere activă. O invitație în așteptare permite afișarea invitației în profil, fără acces la antrenamente. Serverul verifică asocierea la fiecare cerere, fără a aștepta expirarea JWT-ului.
 
-La citire, interogarea filtrează simultan după antrenor, asociere activă și titular. La scriere, tranzacția blochează mai întâi asocierea, apoi verifică resursa și autorul. Încetarea asocierii folosește aceeași blocare. O salvare ulterioară încetării primește 404. Planurile, programările și sesiunile rămân în contul clientului.
+La citire, tranzacția blochează asocierea activă cu `FOR SHARE` pentru perechea antrenor–titular, apoi filtrează datele titularului. La scriere, tranzacția blochează mai întâi asocierea, apoi verifică resursa și autorul. Încetarea asocierii folosește aceeași blocare. O salvare ulterioară încetării primește 404. Planurile, programările și sesiunile rămân în contul clientului.
 
 ### Navigarea între calendare
 
 Din E-14, antrenorul selectează un client. E-15 refolosește calendarul, editorul și istoricul cu numele și fusul clientului vizibile. Editorul poate porni de la un șablon propriu, copiat separat pentru fiecare client (CF-13, RB-12). Antrenorul vede țintele și rezultatele, fără comenzile de înregistrare.
 
-La schimbarea clientului, interfața păstrează data, golește datele afișate și ignoră răspunsurile întârziate pentru persoana anterioară. La pierderea accesului, elimină detaliile clientului și oferă revenirea la listă. „Calendarul meu” revine la rutele personale. [Scenariile de testare](testing.md#verificări-planificate) acoperă aceste treceri și verificările directe ale API-ului.
+La schimbarea clientului, interfața păstrează data, golește datele afișate și ignoră răspunsurile întârziate pentru persoana anterioară. La pierderea accesului, elimină detaliile clientului și oferă revenirea la listă. „Calendarul meu” revine la rutele personale. [Scenariile de testare](testing.md#scenarii-de-acceptanță) acoperă aceste treceri și verificările directe ale API-ului.

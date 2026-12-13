@@ -4,14 +4,18 @@
 
 Pushr este o aplicație web pentru înregistrarea antrenamentelor de forță și urmărirea progresului. Utilizatorii pot salva seriile efectuate, consulta istoricul sesiunilor și urmări recordurile personale pentru fiecare exercițiu. Interfața este în limba română.
 
-## Funcționalitățile prototipului
+## Funcționalități
 
 - **Cont și profil:** înregistrare, autentificare, deconectare și actualizarea numelui afișat și a fusului orar.
-- **Bibliotecă de exerciții:** 34 de exerciții organizate în șapte grupe musculare, cu căutare după nume, filtre după grupă și echipament și paginare.
-- **Înregistrarea performanțelor:** sesiuni pentru un singur exercițiu, cu adăugarea, modificarea și ștergerea seriilor. Seriile salvate pot fi reluate înainte de finalizarea sesiunii.
-- **Istoric:** consultarea sesiunilor și filtrarea după starea lor, în curs sau finalizate.
+- **Bibliotecă de exerciții:** 34 de exerciții standard și exerciții personale organizate în șapte grupe musculare, cu căutare după nume, filtre după grupă și echipament și paginare.
+- **Programe și șabloane** cu zile, exerciții ordonate și ținte de serii și repetări. Un șablon se copiază într-un program independent.
+- **Calendar personal** pentru programare, mutare și anulare, cu acces la sesiunile în curs și la rezultate.
+- **Înregistrarea performanțelor** în sesiuni rapide sau cu mai multe exerciții. La pornire se păstrează o copie a planului.
+- **Istoric** cu filtre după stare și perioadă, volum și detalii pentru fiecare exercițiu.
+- **Antrenori și clienți** cu invitații în aplicație, acceptare, refuz și retragerea accesului.
 - **Recorduri personale:** evidența celei mai mari greutăți externe ridicate pentru fiecare exercițiu și a îmbunătățirilor înregistrate la finalizarea sesiunilor.
-- **Dashboard și progres:** numărul sesiunilor finalizate, volumul total, recordurile curente și activitatea recentă, alături de un grafic și un tabel cu evoluția zilnică pe exercițiu.
+- **Dashboard și progres** cu indicatori pentru ultimele 30 de zile, comparația a două perioade, grafice și tabele pentru maxime, volum și frecvență săptămânală.
+- **Consecvență** cu o realizare acordată o singură dată după sesiuni finalizate în trei zile calendaristice distincte în fusul profilului.
 
 Recordul personal (PR) reprezintă greutatea externă maximă ridicată într-o serie cu cel puțin o repetare. Un record se actualizează doar la depășirea greutății anterioare. Volumul se calculează ca suma produselor dintre greutate și repetări. Statisticile de progres includ sesiunile finalizate, iar gruparea pe zile respectă fusul orar din profil.
 
@@ -107,7 +111,25 @@ Aplicația citește variabilele din mediul procesului sau din fișierul `.env` d
 
 De exemplu, o sesiune cu seriile `60 kg × 8`, `65 kg × 6` și `65 kg × 5` are un volum de **1.195 kg × repetări** și o greutate maximă de **65 kg**. Aceasta devine record personal dacă este prima performanță pentru exercițiu sau depășește recordul existent.
 
-O sesiune acceptă maximum 100 de serii, cu greutăți între 0 și 9999,99 kg, la cel mult două zecimale, și între 1 și 1000 de repetări pe serie. Toate seriile introduse trebuie salvate sau eliminate înainte de finalizare. Sesiunile finalizate sunt disponibile doar pentru consultare.
+Fiecare exercițiu dintr-o sesiune acceptă maximum 100 de serii, cu greutăți între 0 și 9999,99 kg, la cel mult două zecimale, și între 1 și 1000 de repetări pe serie. La finalizare se salvează automat seriile completate. O serie incompletă sau o eroare de salvare oprește finalizarea. Câmpurile planificate lăsate goale nu devin rezultate. Sesiunile finalizate sunt disponibile doar pentru consultare.
+
+### Programe și calendar
+
+Din **Programe → Program nou**, adaugă zile și selectează exercițiile din bibliotecă. După salvare poți porni o zi direct sau o poți adăuga în **Calendar**. Ziua săptămânii este orientativă. O programare poate fi mutată sau anulată până la pornire. Sesiunile fără programare apar la data începerii, iar progresul se calculează la data finalizării.
+
+În **Exerciții → Exercițiu nou** poți adăuga o mișcare în biblioteca personală. Antrenorii folosesc exerciții standard pentru programele și șabloanele pe care le atribuie. Antrenorul asociat vede exercițiile incluse în antrenamentele clientului.
+
+### Activarea rolului de antrenor
+
+După migrare, administratorul bazei poate activa rolul pentru un cont existent. Înlocuiește adresa din exemplu cu cea a contului dorit și execută în PostgreSQL.
+
+```sql
+INSERT INTO trainers(user_id)
+SELECT id FROM users WHERE email = 'antrenor@example.com'
+ON CONFLICT DO NOTHING;
+```
+
+După reîncărcare, antrenorul poate invita un cont din **Clienți**. Invitația apare în **Profil → Antrenori**. După acceptare, antrenorul alege clientul și data, creează un program sau copiază un șablon, apoi programează ziua aleasă. Doar clientul își poate salva seriile și finaliza antrenamentul. Oricare dintre participanți poate încheia asocierea. Datele rămân la client.
 
 ## Testare și build
 
@@ -133,11 +155,9 @@ Pentru găzduire, configurează `NODE_ENV=production`, un secret JWT propriu, co
 
 ## Stadiul proiectului
 
-Versiunea curentă este un prototip pentru demonstrarea designului și a fluxurilor de bază. Include înregistrarea performanțelor în sesiuni cu un singur exercițiu și urmărirea recordurilor personale. Planificarea programelor de antrenament, sesiunile cu mai multe exerciții, țintele planificate, filtrele pe intervale de timp și analiza frecvenței săptămânale sunt prevăzute pentru dezvoltări ulterioare.
+Sunt implementate fluxurile [UC-01–07](docs/use-cases.md). Pentru o instalare existentă, rulează `npm run db:migrate` înainte de a porni noua versiune. Migrațiile păstrează sesiunile rapide și recordurile existente.
 
-După MVP este prevăzut un calendar personal pentru fiecare cont. Utilizatorii vor putea programa antrenamente pe date precise și consulta sesiunile efectuate. Un antrenor va putea asocia mai mulți clienți cu acordul lor, planifica antrenamente și consulta separat calendarul și istoricul fiecărui client. Scenariile [UC-05–07](docs/use-cases.md#uc-05--calendarul-personal) descriu aceste fluxuri.
-
-Documentele de cerințe și wireframe-urile descriu și aceste funcționalități planificate. Documentația tehnică separă prototipul actual de [arhitectura propusă](docs/architecture.md#arhitectura-propusă), [modelul de date propus](docs/data-model.md#modelul-propus) și [verificările planificate](docs/testing.md#verificări-planificate).
+[Verificările](docs/testing.md) acoperă API-ul și o parte dintre fluxurile în Chrome. Găzduirea, backup-ul automat, măsurătorile de performanță și verificarea în toate browserele rămân în etapa de stabilizare.
 
 ## Documentație
 

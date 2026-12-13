@@ -65,10 +65,8 @@ După MVP, UC-05 verifică același calendar pentru un utilizator fără antreno
 | Afișarea sau modificarea datelor altui client | Numele clientului vizibil în calendar și editor, verificarea asocierii și a operației pe server la fiecare cerere, teste cu două conturi de client. |
 | Timp insuficient înaintea predării | Rezervarea I6 pentru stabilizare și eliminarea extensiilor înainte de reducerea funcțiilor obligatorii. |
 
-## Starea implementării — 2 decembrie 2026
+## Starea implementării — 13 decembrie 2026
 
-Fundația I1 și conturile/catalogul I2 sunt implementate. Incrementul include suplimentar un PR tracker bazat pe sesiuni rapide cu un singur exercițiu, salvarea și modificarea seriilor în curs, finalizare atomică, istoric, dashboard și graficul maximelor zilnice. Acest flux permite folosirea PR-urilor înaintea planner-ului complet.
+Etapele I1–I5 acoperă conturile, catalogul, programele, sesiunile rapide sau cu mai multe exerciții, istoricul și progresul pe perioade. Sunt disponibile și calendarul, invitațiile și planificarea pentru clienți, șabloanele, comparația perioadelor, exercițiile personale și realizarea pentru trei zile de activitate.
 
-I3–I5 rămân planul pentru programe/zile/ținte, sesiuni cu mai multe exerciții și progres pe intervale/frecvență. UC-02 și UC-04 integral nu sunt încă livrate; UC-03 este verificat la nivel API pentru o sesiune rapidă, fără zi de program. Pentru comportamentul efectiv și verificări, documentele authoritative sunt [README](../README.md), [arhitectura](architecture.md), [modelul de date](data-model.md) și [testarea](testing.md). Cerințele Must ale întregului MVP nu sunt declarate toate îndeplinite.
-
-Codul este local; publicarea aplicației și regulile GitHub nu sunt configurate. Wireframe-urile și imaginile originale sunt păstrate ca referințe. Testarea vizuală asistată în browser nu a putut fi finalizată în mediul de implementare.
+Pentru I6, [testarea](testing.md) consemnează verificările API și în Chrome. Rămân de verificat accesibilitatea completă, celelalte browsere, performanța, găzduirea și restaurarea din backup. [README](../README.md) descrie actualizarea bazei și activarea rolului de antrenor.
