@@ -2,7 +2,7 @@
 
 Acest director reunește wireframe-urile și mockup-urile ecranelor principale, fluxurile de navigare și specificațiile detaliate ale interfeței. Imaginile sunt propuneri vizuale preliminare; descrierile de mai jos și [cerințele proiectului](../requirements.md) definesc comportamentul planificat.
 
-**Starea prototipului:** sunt implementate conturi/profil, dashboard, catalogul cu filtre și PR tracking prin sesiuni rapide cu un exercițiu. Se păstrează paleta alb/mov, cardurile rotunjite, sidebar-ul desktop și navigarea inferioară mobilă. Catalogul afișează nume și metadate text, fără imagini. Planner-ul și intervalele de progres descrise mai jos rămân ținte de dezvoltare, nu funcționalități livrate. Pentru fluxurile curente, vezi [README](../../README.md) și [testarea](../testing.md).
+**Starea prototipului:** sunt implementate conturi/profil, dashboard, catalogul cu filtre și PR tracking prin sesiuni rapide cu un exercițiu. Se păstrează paleta alb/mov, cardurile rotunjite, sidebar-ul desktop și navigarea inferioară mobilă. Catalogul afișează nume și metadate text, fără imagini. Planner-ul și intervalele de progres sunt prevăzute pentru MVP, iar calendarul personal și fluxurile antrenor–client pentru etapa de după MVP. Pentru fluxurile curente, vezi [README](../../README.md) și [testarea](../testing.md).
 
 ## Wireframe desktop — autentificare, dashboard și antrenament
 
@@ -37,6 +37,8 @@ Panourile ilustrează dashboard-ul (E-09), ziua de antrenament (E-07) și progre
 3. Din detaliul programului alege o zi și „Începe antrenamentul”. Salvează seriile în ecranul sesiunii, apoi finalizează și ajunge la rezumatul din istoric.
 4. Din „Istoric” deschide o sesiune; din detaliu poate deschide „Progres” pentru un exercițiu. Revenirea la istoric păstrează perioada și pagina selectate.
 5. Din navigarea principală deschide „Profil”, salvează modificările și revine la pagina anterioară. „Deconectare” închide sesiunea și deschide autentificarea.
+6. După MVP, orice utilizator deschide „Calendar” din navigarea principală, alege o dată și programează o zi de antrenament. Din aceeași intrare poate începe sau relua sesiunea și consulta rezultatul după finalizare.
+7. După MVP, antrenorul deschide „Clienți”, invită un utilizator sau selectează un client asociat. Din calendarul clientului poate planifica un antrenament sau deschide detaliile unei sesiuni. „Calendarul meu” îl readuce la antrenamentele proprii.
 
 Accesarea directă a unei pagini private fără autentificare deschide login-ul. După autentificare se poate reveni la destinația internă cerută, dacă utilizatorul are acces. Un ID inexistent sau inaccesibil afișează „Resursa nu a fost găsită”.
 
@@ -67,6 +69,8 @@ După succes, utilizatorul vede confirmarea și revine la autentificare cu email
 ### E-03 — Profil (`/profile`)
 
 Sub navigarea comună apar titlul „Profilul meu”, Email (doar citire în MVP), Nume afișat, selector Fus orar și unitatea „kg” (fixă în MVP). La final: „Salvează modificările” și „Deconectare”. Salvarea păstrează pagina și afișează confirmarea; deconectarea revocă sesiunea și deschide `/login`.
+
+După MVP, secțiunea „Antrenori” afișează invitațiile cu numele antrenorului și acțiunile „Acceptă” și „Refuză”. Înainte de acceptare sunt explicate drepturile de consultare și planificare. Pentru o asociere activă apare „Încheie asocierea”, cu confirmare.
 
 ### Verificare vizuală propusă
 
@@ -127,3 +131,27 @@ PR-ul curent pentru exercițiu are o etichetă distinctă, „Record personal, t
 ### Legătura cu acceptanța
 
 E-09–12 acoperă UC-03 și UC-04. Verificarea folosește valorile numerice din scenarii, atât în indicatori, cât și în tabelul asociat vizualizărilor. Filtrele și indicatorii trebuie să rămână lizibili la 360 px și operabili cu tastatura.
+
+## Calendar și clienți — după MVP
+
+### E-13 — Calendar personal (`/calendar`)
+
+„Calendar” apare în navigarea principală pentru toate conturile. Antetul conține „Calendarul meu”, luna și anul, comenzile pentru luna precedentă și următoare și „Astăzi”. Pe desktop se afișează luna și detaliile zilei selectate. Pe mobil, sub selectorul de dată apare lista antrenamentelor zilei. O zi liberă afișează „Nu ai antrenamente în această zi” și „Programează antrenament”.
+
+La programare se aleg programul și ziua din E-07 sau se creează un program în E-06. Data aleasă se păstrează la revenirea din editor. Fiecare intrare afișează numele și starea în text. Pentru „Planificat” apar țintele și acțiunile „Începe antrenamentul”, „Reprogramează” și „Anulează programarea”. „În curs” permite reluarea în E-08, iar „Finalizat” deschide E-11. Sesiunile rapide se afișează alături de cele pornite dintr-un plan.
+
+### E-14 — Clienți (`/clients`)
+
+Pentru antrenori, navigarea principală și dashboard-ul personal (E-09) oferă acces la „Clienți”. În partea de sus apar „Invită client”, câmpul Email și „Trimite invitația”. Invitațiile în așteptare sunt separate de clienții activi. Doar rândurile clienților activi oferă „Deschide calendarul”, „Vezi istoricul” și „Încheie asocierea”.
+
+### E-15 — Calendarul și istoricul clientului (`/clients/:id/calendar`, `/clients/:id/history`)
+
+Antetul păstrează vizibile numele clientului, fusul său orar, selectorul de client și „Calendarul meu”. La schimbarea persoanei se păstrează data selectată și se elimină datele persoanei anterioare înainte de încărcare.
+
+„Calendar” preia afișarea din E-13. Pentru un client numit Alex, „Planifică pentru Alex” deschide editorul E-06 cu numele clientului și data selectată. Antrenorul poate modifica planurile create de el pentru acest client. Înainte de pornirea unei sesiuni, poate muta sau anula programarea făcută de el. Pentru o sesiune în curs vede doar țintele și seriile salvate, fără comenzile de înregistrare sau finalizare din E-08.
+
+„Istoric” folosește filtrele din E-10. Detaliul unei sesiuni finalizate prezintă țintele, dacă există, și seriile efectuate din E-11. Revenirea păstrează clientul și perioada. Dacă asocierea a încetat, pagina afișează „Resursa nu a fost găsită” și legătura „Înapoi la clienți”.
+
+### Legătura cu acceptanța
+
+E-13 acoperă UC-05 pentru toate conturile. E-03 și E-14 acoperă UC-06, iar E-15 împreună cu editorul, sesiunea și istoricul acoperă UC-07. La 360 px și la navigarea cu tastatura se verifică selectarea datei, identificarea persoanei și distingerea stărilor fără a depinde de culoare.

@@ -41,13 +41,17 @@ Planul este estimativ, în șase iterații de aproximativ o săptămână, făr�
 | I4 — Logger și istoric | P0: pornire sesiune, copie a planului, salvare/reluare serii, finalizare și istoric. | Anemona logică și tranzacții; Timea logger/istoric; Paul QA. | I3. | Sesiunile pot fi salvate și consultate fără pierderea datelor; validările și repetarea cererilor sunt verificate. |
 | I5 — PR și progres | P0: integrarea PR în finalizare, evenimente, agregări, dashboard și vizualizări. | Anemona calcule; Timea dashboard; Paul teste și integrare. | I4. | UC-03 și UC-04 trec integral; concurența la finalizare și valorile numerice sunt verificate. |
 | I6 — Stabilizare și livrare | P0: remedieri, accesibilitate, verificări responsive, securitate, configurare găzduire și instrucțiuni reale de instalare. | Paul QA/livrare; Timea UI; Anemona API/DB și backup. | I1–I5. | Toate cerințele Must au dovadă de acceptanță; instalarea este reproductibilă și documentația reflectă codul. |
-| După MVP | P1: șabloane și comparare perioade; P2: exerciții proprii și realizări. | Repartizare în funcție de capacitate, coordonată de Paul. | MVP acceptat. | Criteriile CF-13–16 sunt detaliate și implementate doar în timpul disponibil. |
+| După MVP — Calendar personal | P1: programarea pe date precise pentru toate conturile, reprogramare, anulare și legătura cu sesiunea. | Repartizare în funcție de capacitate, coordonată de Paul. | MVP acceptat, în special programele din I3 și sesiunile din I4. | CF-21 și UC-05 trec inclusiv pentru un cont fără antrenor și o sesiune rapidă. |
+| După MVP — Antrenori și clienți | P1: rol de antrenor, invitații, asociere, planificare și consultarea calendarului și istoricului fiecărui client. | Repartizare în funcție de capacitate, coordonată de Paul. | Conturile din I2, editorul din I3, istoricul din I4 și calendarul personal. | CF-17–20 și UC-06–07 trec, inclusiv verificările de acces după încetarea asocierii. |
+| După MVP — Alte extensii | P1: șabloane și comparare perioade; P2: exerciții proprii și realizări. | Repartizare în funcție de capacitate, coordonată de Paul. | MVP acceptat. | Criteriile CF-13–16 sunt detaliate și implementate doar în timpul disponibil. |
 
 ## Verificări de acceptanță
 
 Paul menține o listă care asociază fiecare cerință Must cu o verificare și rezultatul acesteia. Timea verifică ecranele la 360, 768 și 1440 px și navigarea cu tastatura. Anemona verifică migrațiile, autorizarea și tranzacțiile în baza de test.
 
 Se propun teste unitare pentru formulele de volum/PR și intervale, teste de integrare pentru conturi, izolare între utilizatori, programe și finalizare idempotentă/concurentă, plus teste complete ale UC-01–04. Se includ cazuri cu greutate zero, record egal, prima performanță, sesiune goală și limite de zi/fus orar. Verificarea performanței folosește țintele CNF-08; nu se afirmă îndeplinirea lor înainte de măsurare.
+
+După MVP, UC-05 verifică același calendar pentru un utilizator fără antrenor, un client și un antrenor. Se verifică schimbarea datei, anularea, reluarea fără dublare și faptul că o simplă programare nu afectează indicatorii din I5. UC-06–07 verifică accesul înainte și după acceptare, schimbarea între doi clienți, retragerea accesului și afișarea aceleiași zile când antrenorul și clientul au fusuri orare diferite.
 
 ## Riscuri și măsuri
 
@@ -58,6 +62,7 @@ Se propun teste unitare pentru formulele de volum/PR și intervale, teste de int
 | Date pierdute sau duplicate la reîncercare | Confirmări explicite de salvare, upsert pentru serii și finalizare tranzacțională idempotentă. |
 | PR/statistici incorecte | O singură definiție în backend și seturi de date de referință cu rezultate calculate manual. |
 | Istoric afectat de modificarea programelor | Copii ale configurației în sesiuni și teste după editarea programului. |
+| Afișarea sau modificarea datelor altui client | Numele clientului vizibil în calendar și editor, verificarea asocierii și a operației pe server la fiecare cerere, teste cu două conturi de client. |
 | Timp insuficient înaintea predării | Rezervarea I6 pentru stabilizare și eliminarea extensiilor înainte de reducerea funcțiilor obligatorii. |
 
 ## Starea implementării — 2 decembrie 2026

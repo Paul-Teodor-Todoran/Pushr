@@ -4,7 +4,7 @@
 
 Pushr este o aplicație web pentru înregistrarea antrenamentelor de forță și urmărirea progresului. Utilizatorii pot salva seriile efectuate, consulta istoricul sesiunilor și urmări recordurile personale pentru fiecare exercițiu. Interfața este în limba română.
 
-## Funcționalități
+## Funcționalitățile prototipului
 
 - **Cont și profil:** înregistrare, autentificare, deconectare și actualizarea numelui afișat și a fusului orar.
 - **Bibliotecă de exerciții:** 34 de exerciții organizate în șapte grupe musculare, cu căutare după nume, filtre după grupă și echipament și paginare.
@@ -133,7 +133,9 @@ Pentru găzduire, configurează `NODE_ENV=production`, un secret JWT propriu, co
 
 ## Stadiul proiectului
 
-Versiunea curentă include înregistrarea performanțelor în sesiuni cu un singur exercițiu și urmărirea recordurilor personale. Planificarea programelor de antrenament, sesiunile cu mai multe exerciții, țintele planificate, filtrele pe intervale de timp și analiza frecvenței săptămânale sunt prevăzute pentru dezvoltări ulterioare.
+Versiunea curentă este un prototip pentru demonstrarea designului și a fluxurilor de bază. Include înregistrarea performanțelor în sesiuni cu un singur exercițiu și urmărirea recordurilor personale. Planificarea programelor de antrenament, sesiunile cu mai multe exerciții, țintele planificate, filtrele pe intervale de timp și analiza frecvenței săptămânale sunt prevăzute pentru dezvoltări ulterioare.
+
+După MVP este prevăzut un calendar personal pentru fiecare cont. Utilizatorii vor putea programa antrenamente pe date precise și consulta sesiunile efectuate. Un antrenor va putea asocia mai mulți clienți cu acordul lor, planifica antrenamente și consulta separat calendarul și istoricul fiecărui client. Scenariile [UC-05–07](docs/use-cases.md#uc-05--calendarul-personal) descriu aceste fluxuri.
 
 Documentele de cerințe și wireframe-urile descriu și aceste funcționalități planificate. Arhitectura și modelul de date documentează implementarea curentă.
 

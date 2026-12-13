@@ -24,6 +24,11 @@ Se folosește MoSCoW: **Must** este obligatoriu pentru MVP, **Should** este o ex
 | CF-14 | Should | Compararea a două perioade. | Aceiași indicatori sunt calculați pentru intervalele selectate, cu tratarea perioadei fără date. |
 | CF-15 | Could | Exerciții personalizate. | Un exercițiu creat este accesibil doar proprietarului și poate fi selectat în programele sale. |
 | CF-16 | Could | Realizări pentru consecvență. | Un prag documentat de sesiuni finalizate acordă o realizare o singură dată. |
+| CF-17 | Should | Rol de antrenor. | Un cont de antrenor păstrează accesul la propriile programe, calendar și sesiuni și are o secțiune separată „Clienți”. Rolul singur nu acordă acces la datele altui cont. |
+| CF-18 | Should | Asocierea conturilor de client. | Antrenorul poate invita mai mulți clienți. Fiecare poate accepta sau refuza invitația. Doar acceptarea activează asocierea, iar oricare dintre părți o poate încheia. |
+| CF-19 | Should | Consultarea antrenamentelor unui client. | Pentru clientul selectat, antrenorul poate consulta calendarul, istoricul și detaliile sesiunilor, inclusiv exercițiile, greutățile și repetările salvate. Schimbarea clientului afișează exclusiv datele persoanei selectate. |
+| CF-20 | Should | Planificarea antrenamentelor pentru un client. | Antrenorul configurează zile, exerciții și ținte conform CF-04–06, apoi programează o zi în calendarul clientului. Clientul vede planul și poate începe, relua și finaliza sesiunea conform CF-07–09. |
+| CF-21 | Should | Calendar personal pentru toate conturile. | Fiecare utilizator poate alege o dată pentru un antrenament din programul său și îl poate muta sau anula înainte de începere. Calendarul afișează antrenamentele planificate, în curs și finalizate, inclusiv sesiunile fără programare. Nu este necesară asocierea cu un antrenor. |
 
 ## Reguli de business pentru MVP
 
@@ -35,13 +40,21 @@ Se folosește MoSCoW: **Must** este obligatoriu pentru MVP, **Should** este o ex
 - RB-06: sesiunile au starea `in_progress` sau `completed`. Seriile pot fi schimbate doar în sesiuni în curs. Finalizarea este atomică și repetarea ei nu dublează sesiunea sau PR-ul. Editarea/ștergerea sesiunilor finalizate este amânată după MVP.
 - RB-07: datele sunt stocate în UTC. Intervalele calendaristice se interpretează în fusul orar al profilului, cu început inclusiv și sfârșit exclusiv. Pentru data finală selectată în UI se folosește începutul zilei următoare ca limită exclusivă.
 
+## Reguli de business după MVP — calendar și relația antrenor–client
+
+- RB-08: calendarul personal este disponibil și antrenorului pentru propriile antrenamente. O programare leagă o zi de program de o dată din calendarul titularului, în fusul orar al acestuia (RB-07). Ziua săptămânii din editor este orientativă și nu generează automat programări recurente.
+- RB-09: „Planificat” descrie o programare fără sesiune începută. La pornire, sesiunea preia o copie a exercițiilor și țintelor (CF-07). Aceeași intrare permite apoi reluarea sesiunii sau consultarea rezultatului, fără dublare. Sesiunile fără programare apar la data începerii. Numai sesiunile finalizate contribuie la istoricul rezultatelor, statistici și PR-uri.
+- RB-10: pentru CF-19–20, singura excepție de la accesul exclusiv din RB-01 este o asociere activă, verificată pe server la fiecare cerere (CNF-01). Antrenorul poate consulta antrenamentele clientului și poate crea și modifica planurile și programările pe care i le-a atribuit. Nu poate modifica programele personale ale clientului, introduce serii sau finaliza sesiuni în locul lui.
+- RB-11: clientul păstrează planurile atribuite, programările, sesiunile și rezultatele în contul propriu. Încetarea asocierii retrage imediat accesul antrenorului, fără ștergerea datelor clientului. Antrenamentele unui client nu contribuie la indicatorii antrenorului sau ai altui client.
+- RB-12: la folosirea unui șablon (CF-13), fiecare client primește o copie distinctă a planului. Modificarea țintelor pentru un client nu afectează șablonul sau planurile celorlalți clienți.
+
 ## Cerințe nefuncționale
 
 Pragurile de performanță sunt ținte de acceptanță propuse, care vor fi măsurate după implementare.
 
 | ID | Prioritate | Cerință | Verificare propusă |
 | --- | --- | --- | --- |
-| CNF-01 | Must | Izolarea datelor și autorizare pe server. | Cererile utilizatorului B pentru ID-urile private ale lui A returnează 404 și nu modifică date. |
+| CNF-01 | Must | Izolarea datelor și autorizare pe server. | Cererile neautorizate ale utilizatorului B pentru ID-urile private ale lui A returnează 404 și nu modifică date. După MVP se verifică și limitele asocierii din RB-10–11. |
 | CNF-02 | Must | Protejarea autentificării. | Parole stocate doar ca hash adaptiv cu salt; JWT cu expirare de 60 minute, verificarea semnăturii și revocare la logout; limitare a încercărilor de login. |
 | CNF-03 | Must | Transport și validare sigure. | În mediul public se folosește HTTPS; cookie-ul de sesiune este HttpOnly, Secure și SameSite; cererile de scriere verifică originea și un token CSRF; interogările SQL sunt parametrizate. |
 | CNF-04 | Must | Integritatea datelor. | Cheile externe și constrângerile resping date invalide; un eșec în finalizare nu lasă sesiune finalizată fără actualizarea PR-ului. |
