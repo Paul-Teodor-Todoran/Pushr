@@ -11,6 +11,9 @@ import { authModule } from './modules/auth.js';
 import { catalogModule } from './modules/catalog.js';
 import { sessionsModule } from './modules/sessions.js';
 import { progressModule } from './modules/progress.js';
+import { associationsModule } from './modules/associations.js';
+import { programsModule } from './modules/programs.js';
+import { calendarModule } from './modules/calendar.js';
 export async function createApp(pool: pg.Pool, config: Config) {
   const app = express(); app.disable('x-powered-by');
   app.use(helmet());
@@ -32,7 +35,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
   app.use('/api/v1', auth.requireAuth, (req,res,next) => {
     if (!['GET','HEAD','OPTIONS'].includes(req.method)) return auth.requireCsrf(req,res,next);
     next();
-  }, catalogModule(pool), sessionsModule(pool), progressModule(pool));
+  }, catalogModule(pool), associationsModule(pool), programsModule(pool), calendarModule(pool), sessionsModule(pool), progressModule(pool));
   app.use('/api', () => { throw new HttpError(404,'NOT_FOUND','Endpoint-ul nu a fost găsit.'); });
   const frontend = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
   if (existsSync(frontend)) {

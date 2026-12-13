@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { Dumbbell, Search, RotateCcw, LoaderCircle } from 'lucide-react';
 export function Brand() { return <span className="brand"><Dumbbell aria-hidden="true"/><span>Pushr<span className="brand-dot">.</span></span></span>; }
@@ -16,11 +16,17 @@ export function Pager({page,total,pageSize,onChange}: {page: number;total: numbe
   return <div className="pager"><span>{total} rezultate · Pagina {page} din {pages}</span><div><button className="button secondary small" disabled={page<=1} onClick={() => onChange(page-1)}>Înapoi</button><button className="button secondary small" disabled={page>=pages} onClick={() => onChange(page+1)}>Înainte</button></div></div>;
 }
 export function useUnsavedChanges(dirty: boolean) {
-  const blocker = useBlocker(({currentLocation,nextLocation}) => dirty && currentLocation.pathname !== nextLocation.pathname);
+  const saved = useRef(false);
+  const blocker = useBlocker(({currentLocation,nextLocation}) => dirty && !saved.current && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
     if (blocker.state === 'blocked') {
       if (window.confirm('Ai modificări nesalvate. Vrei să părăsești pagina?')) blocker.proceed(); else blocker.reset();
     }
   },[blocker]);
   useEffect(() => { const warn = (event: BeforeUnloadEvent) => { if (dirty) event.preventDefault(); }; window.addEventListener('beforeunload',warn); return () => window.removeEventListener('beforeunload',warn); },[dirty]);
+  return () => { saved.current = true; };
+}
+export function DateFields({from,to,required=false}: {from?:string;to?:string;required?:boolean}) {
+  return <><label>Dată început<input type="date" name="from" defaultValue={from} required={required}/></label>
+    <label>Dată sfârșit<input type="date" name="to" defaultValue={to} required={required}/></label></>;
 }

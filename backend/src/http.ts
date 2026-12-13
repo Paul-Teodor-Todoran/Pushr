@@ -18,3 +18,8 @@ export function errorHandler(error: unknown, req: Request, res: Response, _next:
   console.error(JSON.stringify({ requestId, event: 'request_failed', path: req.path }));
   return res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Eroare de server. Reîncearcă.' }, requestId });
 }
+export const localDate = z.iso.date().refine(day => !day.startsWith('0000-'));
+export const period = { from: localDate.optional(), to: localDate.optional() };
+export function ordered({from,to}: {from?: string;to?: string}) {
+  if (from && to && from > to) throw new HttpError(422,'INVALID_PERIOD','Data de început trebuie să fie înaintea datei de sfârșit sau egală cu aceasta.');
+}

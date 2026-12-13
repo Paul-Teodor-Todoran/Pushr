@@ -19,7 +19,7 @@ async function verifyPassword(password: string, hash: string) {
   return timingSafeEqual(key, Buffer.from(stored, 'hex'));
 }
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
-const userColumns = 'id, email, display_name AS "displayName", timezone';
+const userColumns = 'id, email, display_name AS "displayName", timezone, EXISTS(SELECT 1 FROM trainers WHERE user_id=users.id) AS "isTrainer"';
 const timezone = z.string().max(80).refine(value => { try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; } }, 'Fus orar invalid.');
 const profileSchema = z.object({ displayName: z.string().trim().min(1, 'Introdu numele.').max(80), timezone });
 const credentials = z.object({ email: z.email('Email invalid.').max(254).trim().toLowerCase(), password: z.string().min(1).max(128) });
@@ -34,7 +34,7 @@ export async function authModule(pool: pg.Pool, config: Config) {
       if (typeof verified === 'string' || typeof verified.sub !== 'string' || typeof verified.sid !== 'string' || !z.uuid().safeParse(verified.sub).success || !z.uuid().safeParse(verified.sid).success) throw new Error();
       payload = verified;
     } catch { throw new HttpError(401, 'UNAUTHENTICATED', 'Autentifică-te pentru a continua.'); }
-    const { rows } = await pool.query(`SELECT u.id, u.email, u.display_name AS "displayName", u.timezone, s.id AS "sessionId", s.csrf_token_hash AS "csrfHash"
+    const { rows } = await pool.query(`SELECT u.id, u.email, u.display_name AS "displayName", u.timezone, EXISTS(SELECT 1 FROM trainers WHERE user_id=u.id) AS "isTrainer", s.id AS "sessionId", s.csrf_token_hash AS "csrfHash"
       FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.user_id=$2 AND s.revoked_at IS NULL AND s.expires_at>now()`, [payload.sid, payload.sub]);
     if (!rows[0]) throw new HttpError(401, 'UNAUTHENTICATED', 'Sesiunea a expirat. Autentifică-te din nou.');
     res.locals.auth = rows[0]; next();
@@ -73,7 +73,7 @@ export async function authModule(pool: pg.Pool, config: Config) {
     res.clearCookie('pushr_session', cookie).status(204).end();
   });
   router.get('/me', requireAuth, (_req, res) => {
-    const { id,email,displayName,timezone } = res.locals.auth; res.json({ id,email,displayName,timezone });
+    const { id,email,displayName,timezone,isTrainer } = res.locals.auth; res.json({ id,email,displayName,timezone,isTrainer });
   });
   router.patch('/me', requireAuth, requireCsrf, async (req, res) => {
     const input = profileSchema.strict().parse(req.body);

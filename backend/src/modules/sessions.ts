@@ -1,14 +1,20 @@
 import { Router } from 'express';
 import type pg from 'pg';
 import { z } from 'zod';
-import { HttpError, pagination, uuid } from '../http.js';
+import { HttpError, pagination, uuid, ordered, period } from '../http.js';
 import { transaction } from '../database/db.js';
+import { paths, scoped } from './associations.js';
+import { lockDay, lockEntry } from './calendar.js';
 type Queryable = pg.Pool | pg.PoolClient;
 async function detail(db: Queryable, id: string, userId: string) {
-  const session = (await db.query('SELECT id,name_snapshot AS name,status,started_at AS "startedAt",completed_at AS "completedAt" FROM workout_sessions WHERE id=$1 AND user_id=$2', [id,userId])).rows[0];
+  const session = (await db.query('SELECT id,program_day_id AS "programDayId",calendar_entry_id AS "calendarEntryId",name_snapshot AS name,status,started_at AS "startedAt",completed_at AS "completedAt" FROM workout_sessions WHERE id=$1 AND user_id=$2', [id,userId])).rows[0];
   if (!session) throw new HttpError(404,'NOT_FOUND','Sesiunea nu a fost găsită.');
-  const exercises = (await db.query('SELECT id,exercise_id AS "exerciseId",exercise_name_snapshot AS name FROM session_exercises WHERE session_id=$1 ORDER BY position', [id])).rows;
-  for (const exercise of exercises) exercise.sets = (await db.query('SELECT id,set_number AS "setNumber",weight_kg AS "weightKg",reps FROM performed_sets WHERE session_exercise_id=$1 ORDER BY set_number', [exercise.id])).rows;
+  const exercises = (await db.query(`SELECT e.id,e.exercise_id AS "exerciseId",e.exercise_name_snapshot AS name,
+    e.target_sets AS "targetSets",e.target_reps AS "targetReps",
+    coalesce(json_agg(json_build_object('id',p.id,'setNumber',p.set_number,'weightKg',p.weight_kg::text,'reps',p.reps)
+      ORDER BY p.set_number) FILTER (WHERE p.id IS NOT NULL),'[]') AS sets
+    FROM session_exercises e LEFT JOIN performed_sets p ON p.session_exercise_id=e.id
+    WHERE e.session_id=$1 GROUP BY e.id ORDER BY e.position`,[id])).rows;
   const newRecords = (await db.query('SELECT p.id,e.name,p.previous_weight_kg AS "previousWeightKg",p.new_weight_kg AS "newWeightKg" FROM pr_events p JOIN exercises e ON e.id=p.exercise_id WHERE p.session_id=$1 ORDER BY e.name', [id])).rows;
   const volume = (await db.query('SELECT coalesce(sum(p.weight_kg*p.reps),0)::numeric(20,2)::text AS volume FROM performed_sets p JOIN session_exercises e ON e.id=p.session_exercise_id WHERE e.session_id=$1', [id])).rows[0].volume;
   return { ...session, exercises, newRecords, volume };
@@ -21,25 +27,56 @@ async function lockSession(client: pg.PoolClient, id: string, userId: string) {
 export function sessionsModule(pool: pg.Pool) {
   const router = Router();
   router.post('/sessions', async (req,res) => {
-    const input = z.object({ exerciseId: uuid }).strict().parse(req.body);
-    const result = await transaction(pool, async client => {
-      const exercise = (await client.query('SELECT id,name FROM exercises WHERE id=$1', [input.exerciseId])).rows[0];
-      if (!exercise) throw new HttpError(404,'NOT_FOUND','Exercițiul nu a fost găsit.');
-      const session = (await client.query('INSERT INTO workout_sessions(user_id,name_snapshot) VALUES($1,$2) RETURNING id', [res.locals.auth.id,exercise.name])).rows[0];
-      await client.query('INSERT INTO session_exercises(session_id,exercise_id,exercise_name_snapshot,position) VALUES($1,$2,$3,1)', [session.id,exercise.id,exercise.name]);
-      return detail(client,session.id,res.locals.auth.id);
+    const input = z.union([
+      z.object({exerciseId:uuid}).strict(),z.object({programDayId:uuid}).strict(),z.object({calendarEntryId:uuid}).strict()
+    ]).parse(req.body);
+    const owner = {...res.locals.auth,associationId:null};
+    const result = await transaction(pool, async db => {
+      if ('exerciseId' in input) {
+        const exercise = (await db.query('SELECT id,name FROM exercises WHERE id=$1',[input.exerciseId])).rows[0];
+        if (!exercise) throw new HttpError(404,'NOT_FOUND','Exercițiul nu a fost găsit.');
+        const {rows} = await db.query('INSERT INTO workout_sessions(user_id,name_snapshot) VALUES($1,$2) RETURNING id',[owner.id,exercise.name]);
+        await db.query('INSERT INTO session_exercises(session_id,exercise_id,exercise_name_snapshot,position) VALUES($1,$2,$3,1)',[rows[0].id,exercise.id,exercise.name]);
+        return {status:201,session:await detail(db,rows[0].id,owner.id)};
+      }
+      const entryId = 'calendarEntryId' in input ? input.calendarEntryId : null;
+      const source = 'programDayId' in input ? {dayId:input.programDayId,sessionId:null} : await lockEntry(db,input.calendarEntryId,owner);
+      if (source.sessionId) return {status:200,session:await detail(db,source.sessionId,owner.id)};
+      const day = await lockDay(db,source.dayId,owner);
+      if (!entryId) {
+        const existing = (await db.query(`SELECT id FROM workout_sessions WHERE program_day_id=$1
+          AND calendar_entry_id IS NULL AND status='in_progress' FOR UPDATE`,[day.id])).rows[0];
+        if (existing) return {status:200,session:await detail(db,existing.id,owner.id)};
+      }
+      const {rows} = await db.query(`INSERT INTO workout_sessions(user_id,name_snapshot,program_day_id,calendar_entry_id)
+        VALUES($1,$2,$3,$4) RETURNING id`,[owner.id,day.name,day.id,entryId]);
+      await db.query(`INSERT INTO session_exercises(session_id,exercise_id,exercise_name_snapshot,position,target_sets,target_reps)
+        SELECT $1,e.id,e.name,x.position,x.target_sets,x.target_reps FROM planned_exercises x
+        JOIN exercises e ON e.id=x.exercise_id WHERE x.program_day_id=$2`,[rows[0].id,day.id]);
+      return {status:201,session:await detail(db,rows[0].id,owner.id)};
     });
-    res.status(201).json(result);
+    res.status(result.status).json(result.session);
   });
-  router.get('/sessions', async (req,res) => {
-    const input = pagination.extend({ status: z.enum(['in_progress','completed']).optional() }).strict().parse(req.query);
-    const args = [res.locals.auth.id,input.status ?? null];
-    const where = 'WHERE user_id=$1 AND ($2::text IS NULL OR status=$2)';
-    const total = Number((await pool.query(`SELECT count(*) FROM workout_sessions ${where}`,args)).rows[0].count);
-    const { rows } = await pool.query(`SELECT id,name_snapshot AS name,status,started_at AS "startedAt",completed_at AS "completedAt" FROM workout_sessions ${where} ORDER BY started_at DESC,id LIMIT $3 OFFSET $4`, [...args,input.pageSize,(input.page-1)*input.pageSize]);
-    res.json({ items: rows, total, page: input.page, pageSize: input.pageSize });
-  });
-  router.get('/sessions/:id', async (req,res) => res.json(await detail(pool,uuid.parse(req.params.id),res.locals.auth.id)));
+  router.get(paths('/sessions'),scoped(pool,async (db,owner,req) => {
+    const input = pagination.extend({...period,status:z.enum(['in_progress','completed']).optional()}).strict().parse(req.query);
+    ordered(input);
+    const args = [owner.id,input.status,input.from,input.to,owner.timezone];
+    const where = `WHERE user_id=$1 AND ($2::text IS NULL OR status=$2)
+      AND ($3::date IS NULL OR coalesce(completed_at,started_at)>=($3::date::timestamp AT TIME ZONE $5))
+      AND ($4::date IS NULL OR coalesce(completed_at,started_at)<(($4::date+1)::timestamp AT TIME ZONE $5))`;
+    const total = (await db.query(`SELECT count(*)::int AS total FROM workout_sessions ${where}`,args)).rows[0].total;
+    const {rows} = await db.query(`SELECT w.id,w.name_snapshot AS name,w.status,w.started_at AS "startedAt",w.completed_at AS "completedAt",
+      count(DISTINCT e.id)::int AS "exerciseCount",coalesce(sum(p.weight_kg*p.reps),0)::numeric(20,2)::text AS volume
+      FROM (SELECT * FROM workout_sessions ${where} ORDER BY coalesce(completed_at,started_at) DESC,id LIMIT $6 OFFSET $7) w
+      JOIN session_exercises e ON e.session_id=w.id LEFT JOIN performed_sets p ON p.session_exercise_id=e.id
+      GROUP BY w.id,w.name_snapshot,w.status,w.started_at,w.completed_at ORDER BY coalesce(w.completed_at,w.started_at) DESC,w.id`,
+      [...args,input.pageSize,(input.page-1)*input.pageSize]);
+    return {items:rows,total,page:input.page,pageSize:input.pageSize};
+  }));
+  router.get(paths('/sessions/:id'),scoped(pool,async (db,owner,req) => {
+    const session = await detail(db,uuid.parse(req.params.id),owner.id);
+    return owner.associationId ? {...session,newRecords:[]} : session;
+  }));
   const setPath = z.object({ id: uuid, exerciseId: uuid, setNumber: z.coerce.number().int().min(1).max(100) });
   router.put('/sessions/:id/exercises/:exerciseId/sets/:setNumber', async (req,res) => {
     const path = setPath.parse(req.params);
